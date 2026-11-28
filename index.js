@@ -2,7 +2,7 @@ const ADMIN_ID = 5151757168;
 const WEBHOOK_SECRET = "GarisOffer9231998";
 const TON_WALLET = "UQChRfzub4CLp2FAV998bfowFC4eE3aqIRQQeZinoajQ0oOG";
 const BOT_USERNAME = "GarisOfferRobot";
-const CHANNEL_ID = "@GarisOfferChanel";
+const CHANNEL_ID = "@GarisOffer";
 
 export default {
   async fetch(request, env, ctx) {
