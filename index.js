@@ -2,7 +2,8 @@ const ADMIN_ID = 5151757168;
 const WEBHOOK_SECRET = "GarisOffer9231998";
 const TON_WALLET = "UQChRfzub4CLp2FAV998bfowFC4eE3aqIRQQeZinoajQ0oOG";
 const BOT_USERNAME = "GarisOfferRobot";
-const CHANNEL_ID = "@GarisOffer"; // Изменено на новый канал
+const CHANNEL_ID = "@GarisOffer";
+const RUB_CARD = "2202 2088 5803 3443"; // Твоя карта для приема рублей
 
 export default {
   async fetch(request, env, ctx) {
@@ -1502,17 +1503,18 @@ export default {
         if (cq.data === "buy_access") {
           await answerCallback(cq.id);
 
-          // Убрал информацию "Где купить Stars?" из этого меню
           const buyText =
             `💳 <b>Выберите способ оплаты:</b>\n\n` +
             `1. <b>${BASE_STARS_PRICE} ⭐ Stars</b> (перевод на аккаунт)\n` +
-            `2. <b>${BASE_TON_PRICE} 💎 TON</b> (перевод на кошелек)\n\n` +
+            `2. <b>${BASE_TON_PRICE} 💎 TON</b> (перевод на кошелек)\n` +
+            `3. <b>250 ₽ RUB</b> (перевод на карту)\n\n` +
             `<i>После выбора способа вы получите реквизиты для оплаты.</i>`;
 
           const buyMarkup = {
             inline_keyboard: [
               [{ text: `⭐ Оплатить ${BASE_STARS_PRICE} Stars`, callback_data: "pay_stars" }],
               [{ text: `💎 Оплатить ${BASE_TON_PRICE} TON`, callback_data: "pay_ton" }],
+              [{ text: `💳 Оплатить 250 RUB`, callback_data: "pay_rub" }], // NEW
               [{ text: "🎁 Ввести промокод", callback_data: "enter_promo" }]
             ]
           };
@@ -1549,13 +1551,11 @@ export default {
         if (cq.data === "pay_stars") {
           await answerCallback(cq.id);
 
-          // Короткий текст
           const text =
             `⭐ <b>Оплата доступа (${BASE_STARS_PRICE} Stars)</b>\n\n` +
             `Переведите ${BASE_STARS_PRICE} звезд на аккаунт <b>@gwrex</b>.\n\n` +
             `⚠️ <i>После оплаты нажмите кнопку «Я оплатил» и отправьте скриншот чека!</i>`;
 
-          // Вместо старых кнопок одна новая
           const markup = {
             inline_keyboard: [
               [
@@ -1621,6 +1621,44 @@ export default {
         }
 
         // ------------------------------------------
+        // ОПЛАТА RUB (НОВОЕ)
+        // ------------------------------------------
+
+        if (cq.data === "pay_rub") {
+          await answerCallback(cq.id);
+
+          const text =
+            `💳 <b>Оплата 250 RUB</b>\n\n` +
+            `Переведите <b>250 рублей</b> на карту:\n` +
+            `<code>${RUB_CARD}</code>\n\n` +
+            `⚠️ <i>После оплаты нажмите кнопку «Я оплатил» и отправьте скриншот чека!</i>`;
+
+          const markup = {
+            inline_keyboard: [
+              [
+                {
+                  text: "✅ Я оплатил",
+                  callback_data: "paid_check"
+                }
+              ],
+              [
+                {
+                  text: "⬅️ Назад к выбору",
+                  callback_data: "buy_access"
+                }
+              ]
+            ]
+          };
+
+          await callApi("sendMessage", {
+            chat_id: cq.message.chat.id,
+            text,
+            parse_mode: "HTML",
+            reply_markup: markup
+          }, BOT_TOKEN);
+        }
+
+        // ------------------------------------------
         // ОПЛАТА TON
         // ------------------------------------------
 
@@ -1659,7 +1697,7 @@ export default {
         }
 
         // ------------------------------------------
-        // НОВЫЙ ОБРАБОТЧИК: Я ОПЛАТИЛ
+        // ОБРАБОТЧИК: Я ОПЛАТИЛ
         // ------------------------------------------
 
         if (cq.data === "paid_check") {
