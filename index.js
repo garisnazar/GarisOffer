@@ -2,7 +2,7 @@ const ADMIN_ID = 5151757168;
 const WEBHOOK_SECRET = "GarisOffer9231998";
 const TON_WALLET = "UQChRfzub4CLp2FAV998bfowFC4eE3aqIRQQeZinoajQ0oOG";
 const BOT_USERNAME = "GarisOfferRobot";
-const CHANNEL_ID = "@GarisOffer";
+const CHANNEL_ID = "@GarisOffer"; // Изменено на новый канал
 
 export default {
   async fetch(request, env, ctx) {
@@ -1069,7 +1069,6 @@ export default {
             `🔒 <b>У вас нет доступа.</b>\n\n` +
             `Вы можете купить доступ, нажав на кнопку ниже.`;
 
-          // Убрана кнопка "Наша группа" отсюда
           startMarkup = [
             [{
               text: "💳 Купить доступ",
@@ -1287,7 +1286,7 @@ export default {
         const cq = update.callback_query;
 
         // ------------------------------------------
-        // НОВЫЙ ОБРАБОТЧИК: КАК КИДАТЬ ОФФЕРЫ
+        // КАК КИДАТЬ ОФФЕРЫ
         // ------------------------------------------
 
         if (cq.data === "how_to_offer") {
@@ -1339,27 +1338,13 @@ export default {
 
         if (cq.data.startsWith("promolist|")) {
           if (cq.from.id !== ADMIN_ID) {
-            await answerCallback(
-              cq.id,
-              "⛔ Эта панель доступна только админу.",
-              true
-            );
-
+            await answerCallback(cq.id, "⛔ Эта панель доступна только админу.", true);
             return new Response("OK");
           }
 
-          const page = parseInt(
-            cq.data.split("|")[1] || "0"
-          );
-
+          const page = parseInt(cq.data.split("|")[1] || "0");
           await answerCallback(cq.id);
-
-          await showPromos(
-            cq.message.chat.id,
-            page,
-            cq.message.message_id
-          );
-
+          await showPromos(cq.message.chat.id, page, cq.message.message_id);
           return new Response("OK");
         }
 
@@ -1369,12 +1354,7 @@ export default {
 
         if (cq.data.startsWith("promodel|")) {
           if (cq.from.id !== ADMIN_ID) {
-            await answerCallback(
-              cq.id,
-              "⛔ Только администратор может удалять промокоды.",
-              true
-            );
-
+            await answerCallback(cq.id, "⛔ Только администратор может удалять промокоды.", true);
             return new Response("OK");
           }
 
@@ -1384,25 +1364,15 @@ export default {
 
           await answerCallback(cq.id);
 
-          const promoExists = kv
-            ? await kv.get(`promo:${code}`)
-            : null;
+          const promoExists = kv ? await kv.get(`promo:${code}`) : null;
 
           if (!promoExists) {
             await callApi("editMessageText", {
               chat_id: cq.message.chat.id,
               message_id: cq.message.message_id,
               text: `❌ Промокод ${code} уже не существует.`,
-              reply_markup: {
-                inline_keyboard: [[
-                  {
-                    text: "⬅️ К списку",
-                    callback_data: `promolist|${page}`
-                  }
-                ]]
-              }
+              reply_markup: { inline_keyboard: [[{ text: "⬅️ К списку", callback_data: `promolist|${page}` }]] }
             }, BOT_TOKEN);
-
             return new Response("OK");
           }
 
@@ -1417,18 +1387,11 @@ export default {
             parse_mode: "HTML",
             reply_markup: {
               inline_keyboard: [
-                [{
-                  text: "✅ Да, удалить",
-                  callback_data: `promoconfirm|${code}|${page}`
-                }],
-                [{
-                  text: "↩️ Отмена",
-                  callback_data: `promolist|${page}`
-                }]
+                [{ text: "✅ Да, удалить", callback_data: `promoconfirm|${code}|${page}` }],
+                [{ text: "↩️ Отмена", callback_data: `promolist|${page}` }]
               ]
             }
           }, BOT_TOKEN);
-
           return new Response("OK");
         }
 
@@ -1438,12 +1401,7 @@ export default {
 
         if (cq.data.startsWith("promoconfirm|")) {
           if (cq.from.id !== ADMIN_ID) {
-            await answerCallback(
-              cq.id,
-              "⛔ Только администратор может удалять промокоды.",
-              true
-            );
-
+            await answerCallback(cq.id, "⛔ Только администратор может удалять промокоды.", true);
             return new Response("OK");
           }
 
@@ -1452,21 +1410,6 @@ export default {
           const page = parseInt(parts[2] || "0");
 
           await answerCallback(cq.id);
-
-          const promoExists = kv
-            ? await kv.get(`promo:${code}`)
-            : null;
-
-          if (!promoExists) {
-            await showPromos(
-              cq.message.chat.id,
-              page,
-              cq.message.message_id
-            );
-
-            return new Response("OK");
-          }
-
           await deletePromoCompletely(code);
 
           await callApi("editMessageText", {
@@ -1478,14 +1421,10 @@ export default {
             parse_mode: "HTML",
             reply_markup: {
               inline_keyboard: [[
-                {
-                  text: "⬅️ Вернуться к промокодам",
-                  callback_data: `promolist|${page}`
-                }
+                { text: "⬅️ Вернуться к промокодам", callback_data: `promolist|${page}` }
               ]]
             }
           }, BOT_TOKEN);
-
           return new Response("OK");
         }
 
@@ -1497,33 +1436,20 @@ export default {
           const subscribed = await isSubscribed(cq.from.id);
 
           if (subscribed) {
-            await answerCallback(
-              cq.id,
-              "✅ Подписка подтверждена!",
-              true
-            );
+            await answerCallback(cq.id, "✅ Подписка подтверждена!", true);
 
             const chatId = cq.message.chat.id;
             const userId = cq.from.id;
-            const username =
-              cq.from.username || "no_username";
+            const username = cq.from.username || "no_username";
 
             if (kv) {
               await kv.put(`user:${userId}`, username);
-
               if (username !== "no_username") {
-                await kv.put(
-                  `username_id:${username.toLowerCase()}`,
-                  userId.toString()
-                );
+                await kv.put(`username_id:${username.toLowerCase()}`, userId.toString());
               }
             }
 
-            const hasAccess = await checkAccess(
-              userId,
-              username
-            );
-
+            const hasAccess = await checkAccess(userId, username);
             let startText = "";
             let startMarkup = [];
 
@@ -1540,32 +1466,18 @@ export default {
                 `<code>@${BOT_USERNAME} t.me/nft/PrettyPosy-5375 500 stars</code>`;
 
               startMarkup = [
-                [{
-                  text: "📖 Инструкция",
-                  callback_data: "how_to_offer"
-                }],
-                [{
-                  text: "👥 Наша группа",
-                  url: "https://t.me/+24x_cIR6se01NWQy"
-                }]
+                [{ text: "📖 Инструкция", callback_data: "how_to_offer" }],
+                [{ text: "👥 Наша группа", url: "https://t.me/+24x_cIR6se01NWQy" }]
               ];
-
             } else {
               startText =
                 `🆔 <b>Ваш ID:</b> <code>${userId}</code>\n\n` +
                 `🔒 <b>У вас нет доступа.</b>\n\n` +
                 `Вы можете купить доступ, нажав на кнопку ниже.`;
 
-              // Убрана кнопка "Наша группа" отсюда
               startMarkup = [
-                [{
-                  text: "💳 Купить доступ",
-                  callback_data: "buy_access"
-                }],
-                [{
-                  text: "⭐ Наши отзывы",
-                  url: "https://t.me/GarisOfferOtz"
-                }]
+                [{ text: "💳 Купить доступ", callback_data: "buy_access" }],
+                [{ text: "⭐ Наши отзывы", url: "https://t.me/GarisOfferOtz" }]
               ];
             }
 
@@ -1574,53 +1486,34 @@ export default {
               message_id: cq.message.message_id,
               text: startText,
               parse_mode: "HTML",
-              reply_markup: {
-                inline_keyboard: startMarkup
-              },
+              reply_markup: { inline_keyboard: startMarkup },
               disable_web_page_preview: true
             }, BOT_TOKEN);
 
           } else {
-            await answerCallback(
-              cq.id,
-              "❌ Вы все еще не подписаны!",
-              true
-            );
+            await answerCallback(cq.id, "❌ Вы все еще не подписаны!", true);
           }
         }
 
         // ------------------------------------------
-        // ПОКУПКА ДОСТУПА
+        // ПОКУПКА ДОСТУПА (МЕНЮ 1)
         // ------------------------------------------
 
         if (cq.data === "buy_access") {
           await answerCallback(cq.id);
 
+          // Убрал информацию "Где купить Stars?" из этого меню
           const buyText =
             `💳 <b>Выберите способ оплаты:</b>\n\n` +
             `1. <b>${BASE_STARS_PRICE} ⭐ Stars</b> (перевод на аккаунт)\n` +
             `2. <b>${BASE_TON_PRICE} 💎 TON</b> (перевод на кошелек)\n\n` +
-            `🛒 <b>Где купить Stars?</b>\n` +
-            `1️⃣ Официальный бот: <a href="https://t.me/stars_mint_bot?start=ref_r9pmn25y44jk">Stars Mint Bot</a>\n` +
-            `2️⃣ Маркетплейсы: FunPay или Playerok\n\n` +
-            `⚠️ <b>Важно:</b> Покупайте ровно ${BASE_STARS_PRICE} звезд (пополнение баланса, не подарком). Если покупаете подарком — учитывайте комиссию при его обмене на звезды!\n\n` +
             `<i>После выбора способа вы получите реквизиты для оплаты.</i>`;
 
-          // Убрана кнопка "Наши отзывы" отсюда
           const buyMarkup = {
             inline_keyboard: [
-              [{
-                text: `⭐ Оплатить ${BASE_STARS_PRICE} Stars`,
-                callback_data: "pay_stars"
-              }],
-              [{
-                text: `💎 Оплатить ${BASE_TON_PRICE} TON`,
-                callback_data: "pay_ton"
-              }],
-              [{
-                text: "🎁 Ввести промокод",
-                callback_data: "enter_promo"
-              }]
+              [{ text: `⭐ Оплатить ${BASE_STARS_PRICE} Stars`, callback_data: "pay_stars" }],
+              [{ text: `💎 Оплатить ${BASE_TON_PRICE} TON`, callback_data: "pay_ton" }],
+              [{ text: "🎁 Ввести промокод", callback_data: "enter_promo" }]
             ]
           };
 
@@ -1650,35 +1543,25 @@ export default {
         }
 
         // ------------------------------------------
-        // ОПЛАТА STARS
+        // ОПЛАТА STARS (МЕНЮ 2)
         // ------------------------------------------
 
         if (cq.data === "pay_stars") {
           await answerCallback(cq.id);
 
+          // Короткий текст
           const text =
             `⭐ <b>Оплата доступа (${BASE_STARS_PRICE} Stars)</b>\n\n` +
-            `Выберите удобный для вас способ оплаты:\n\n` +
-            `1️⃣ <b>Официальный бот:</b>\n` +
-            `Купите ${BASE_STARS_PRICE} звезд в <a href="https://t.me/stars_mint_bot?start=ref_r9pmn25y44jk">Stars Mint Bot</a> и переведите их на аккаунт <b>@gwrex</b>.\n\n` +
-            `2️⃣ <b>Оплата подарком:</b>\n` +
-            `Отправьте подарок стоимостью <b>3 алмаза</b> (с учетом комиссии при обмене подарка на звезды) на аккаунт <b>@gwrex</b>.\n\n` +
-            `3️⃣ <b>Маркетплейсы:</b>\n` +
-            `Также можно официально приобрести звезды на площадках <b>PlayerOk</b> или <b>FunPay</b> (ищите продавцов с хорошими отзывами).\n\n` +
-            `⚠️ <i>После оплаты нажмите кнопку ниже и отправьте скриншот чека!</i>`;
+            `Переведите ${BASE_STARS_PRICE} звезд на аккаунт <b>@gwrex</b>.\n\n` +
+            `⚠️ <i>После оплаты нажмите кнопку «Я оплатил» и отправьте скриншот чека!</i>`;
 
+          // Вместо старых кнопок одна новая
           const markup = {
             inline_keyboard: [
               [
                 {
-                  text: "⭐ Купить через StarsMint Bot",
-                  url: "https://t.me/stars_mint_bot?start=ref_r9pmn25y44jk"
-                }
-              ],
-              [
-                {
-                  text: "🎁 Отправить подарок (3 алмаза)",
-                  url: "https://t.me/gwrex" 
+                  text: "🛒 Где купить Stars?",
+                  callback_data: "where_to_buy_stars"
                 }
               ],
               [
@@ -1691,6 +1574,38 @@ export default {
                 {
                   text: "⬅️ Назад к выбору",
                   callback_data: "buy_access"
+                }
+              ]
+            ]
+          };
+
+          await callApi("sendMessage", {
+            chat_id: cq.message.chat.id,
+            text,
+            parse_mode: "HTML",
+            reply_markup: markup,
+            disable_web_page_preview: true
+          }, BOT_TOKEN);
+        }
+
+        // ------------------------------------------
+        // ГДЕ КУПИТЬ STARS (ИНФО)
+        // ------------------------------------------
+
+        if (cq.data === "where_to_buy_stars") {
+          await answerCallback(cq.id);
+
+          const text =
+            `🛒 <b>Где купить Stars?</b>\n\n` +
+            `Вы можете приобрести звезды на площадках <b>FunPay</b> или <b>Playerok</b>.\n\n` +
+            `Либо просто отправить подарок стоимостью <b>3 алмаза</b> (учитывайте комиссию при обмене подарка на звезды) на аккаунт <b>@gwrex</b>.`;
+
+          const markup = {
+            inline_keyboard: [
+              [
+                {
+                  text: "⬅️ Назад к оплате",
+                  callback_data: "pay_stars"
                 }
               ]
             ]
@@ -1764,10 +1679,7 @@ export default {
         if (cq.data.startsWith("pay_promo_stars_")) {
           await answerCallback(cq.id);
 
-          const price = cq.data.replace(
-            "pay_promo_stars_",
-            ""
-          );
+          const price = cq.data.replace("pay_promo_stars_", "");
 
           const text =
             `⭐ <b>Оплата ${price} Stars (со скидкой)</b>\n\n` +
@@ -1776,18 +1688,8 @@ export default {
 
           const markup = {
             inline_keyboard: [
-              [
-                {
-                  text: "✅ Я оплатил",
-                  callback_data: "paid_check"
-                }
-              ],
-              [
-                {
-                  text: "⬅️ Назад к выбору",
-                  callback_data: "buy_access"
-                }
-              ]
+              [{ text: "✅ Я оплатил", callback_data: "paid_check" }],
+              [{ text: "⬅️ Назад к выбору", callback_data: "buy_access" }]
             ]
           };
 
@@ -1807,10 +1709,7 @@ export default {
         if (cq.data.startsWith("pay_promo_ton_")) {
           await answerCallback(cq.id);
 
-          const price = cq.data.replace(
-            "pay_promo_ton_",
-            ""
-          );
+          const price = cq.data.replace("pay_promo_ton_", "");
 
           const text =
             `💎 <b>Оплата ${price} TON (со скидкой)</b>\n\n` +
@@ -1820,18 +1719,8 @@ export default {
 
           const markup = {
             inline_keyboard: [
-              [
-                {
-                  text: "✅ Я оплатил",
-                  callback_data: "paid_check"
-                }
-              ],
-              [
-                {
-                  text: "⬅️ Назад к выбору",
-                  callback_data: "buy_access"
-                }
-              ]
+              [{ text: "✅ Я оплатил", callback_data: "paid_check" }],
+              [{ text: "⬅️ Назад к выбору", callback_data: "buy_access" }]
             ]
           };
 
@@ -1847,17 +1736,9 @@ export default {
         // ПРИНЯТИЕ И ОТКЛОНЕНИЕ ЧЕКОВ
         // ==========================================
 
-        if (
-          cq.data.startsWith("approve_") ||
-          cq.data.startsWith("reject_")
-        ) {
+        if (cq.data.startsWith("approve_") || cq.data.startsWith("reject_")) {
           if (cq.from.id !== ADMIN_ID) {
-            await answerCallback(
-              cq.id,
-              "⛔ Вы не админ.",
-              true
-            );
-
+            await answerCallback(cq.id, "⛔ Вы не админ.", true);
             return new Response("OK");
           }
 
@@ -1866,16 +1747,10 @@ export default {
 
           if (action === "approve") {
             if (kv) {
-              await kv.put(
-                `allowed_id:${targetUserId}`,
-                "true"
-              );
+              await kv.put(`allowed_id:${targetUserId}`, "true");
             }
 
-            await answerCallback(
-              cq.id,
-              "Доступ выдан ✅"
-            );
+            await answerCallback(cq.id, "Доступ выдан ✅");
 
             try {
               await callApi("sendMessage", {
@@ -1896,29 +1771,19 @@ export default {
                 }
               }, BOT_TOKEN);
             } catch (e) {
-              console.error(
-                "Не удалось отправить сообщение пользователю:",
-                e.message
-              );
+              console.error("Не удалось отправить сообщение пользователю:", e.message);
             }
 
             await callApi("editMessageCaption", {
               chat_id: cq.message.chat.id,
               message_id: cq.message.message_id,
-              caption:
-                (cq.message.caption || "") +
-                "\n\n✅ <b>Одобрено</b>",
+              caption: (cq.message.caption || "") + "\n\n✅ <b>Одобрено</b>",
               parse_mode: "HTML",
-              reply_markup: {
-                inline_keyboard: []
-              }
+              reply_markup: { inline_keyboard: [] }
             }, BOT_TOKEN);
 
           } else {
-            await answerCallback(
-              cq.id,
-              "Отклонено ❌"
-            );
+            await answerCallback(cq.id, "Отклонено ❌");
 
             try {
               await callApi("sendMessage", {
@@ -1929,22 +1794,15 @@ export default {
                 parse_mode: "HTML"
               }, BOT_TOKEN);
             } catch (e) {
-              console.error(
-                "Не удалось уведомить пользователя:",
-                e.message
-              );
+              console.error("Не удалось уведомить пользователя:", e.message);
             }
 
             await callApi("editMessageCaption", {
               chat_id: cq.message.chat.id,
               message_id: cq.message.message_id,
-              caption:
-                (cq.message.caption || "") +
-                "\n\n❌ <b>Отклонено</b>",
+              caption: (cq.message.caption || "") + "\n\n❌ <b>Отклонено</b>",
               parse_mode: "HTML",
-              reply_markup: {
-                inline_keyboard: []
-              }
+              reply_markup: { inline_keyboard: [] }
             }, BOT_TOKEN);
           }
         }
@@ -1957,13 +1815,8 @@ export default {
           await answerCallback(cq.id);
 
           const userId = cq.from.id;
-          const username =
-            cq.from.username || "no_username";
-
-          const hasAccess = await checkAccess(
-            userId,
-            username
-          );
+          const username = cq.from.username || "no_username";
+          const hasAccess = await checkAccess(userId, username);
 
           let startText = "";
           let startMarkup = [];
@@ -1981,14 +1834,8 @@ export default {
               `<code>@${BOT_USERNAME} t.me/nft/PrettyPosy-5375 500 stars</code>`;
 
             startMarkup = [
-              [{
-                text: "📖 Инструкция",
-                callback_data: "how_to_offer"
-              }],
-              [{
-                text: "👥 Наша группа",
-                url: "https://t.me/+24x_cIR6se01NWQy"
-              }]
+              [{ text: "📖 Инструкция", callback_data: "how_to_offer" }],
+              [{ text: "👥 Наша группа", url: "https://t.me/+24x_cIR6se01NWQy" }]
             ];
 
           } else {
@@ -1997,16 +1844,9 @@ export default {
               `🔒 <b>У вас нет доступа.</b>\n\n` +
               `Вы можете купить доступ, нажав на кнопку ниже.`;
 
-            // Убрана кнопка "Наша группа" отсюда
             startMarkup = [
-              [{
-                text: "💳 Купить доступ",
-                callback_data: "buy_access"
-              }],
-              [{
-                text: "⭐ Наши отзывы",
-                url: "https://t.me/GarisOfferOtz"
-              }]
+              [{ text: "💳 Купить доступ", callback_data: "buy_access" }],
+              [{ text: "⭐ Наши отзывы", url: "https://t.me/GarisOfferOtz" }]
             ];
           }
 
@@ -2016,9 +1856,7 @@ export default {
               message_id: cq.message.message_id,
               text: startText,
               parse_mode: "HTML",
-              reply_markup: {
-                inline_keyboard: startMarkup
-              },
+              reply_markup: { inline_keyboard: startMarkup },
               disable_web_page_preview: true
             }, BOT_TOKEN);
           } catch (e) {}
@@ -2028,57 +1866,34 @@ export default {
         // ПРИНЯТИЕ И ОТКЛОНЕНИЕ ОФФЕРОВ
         // ==========================================
 
-        if (
-          cq.data.startsWith("acc|") ||
-          cq.data.startsWith("dec|")
-        ) {
+        if (cq.data.startsWith("acc|") || cq.data.startsWith("dec|")) {
           const dataParts = cq.data.split("|");
           const action = dataParts[0];
           const offerId = dataParts[1];
 
           if (!offerId) return new Response("OK");
 
-          let offer = {
-            amount: "0",
-            currencyType: "stars",
-            giftLink: "",
-            lang: "ru",
-            senderName: "",
-            targetReceiver: "gwrex"
-          };
+          let offer = { amount: "0", currencyType: "stars", giftLink: "", lang: "ru", senderName: "", targetReceiver: "gwrex" };
 
           if (kv) {
             const saved = await kv.get(`offer:${offerId}`);
-
-            if (saved) {
-              offer = JSON.parse(saved);
-            }
+            if (saved) offer = JSON.parse(saved);
           }
 
           const amount = offer.amount;
           const currencyType = offer.currencyType;
           const lang = offer.lang;
-          const targetReceiver =
-            offer.targetReceiver || "gwrex";
+          const targetReceiver = offer.targetReceiver || "gwrex";
 
           let displayCurrency = "⭐ Stars";
-
-          if (currencyType === "gram") {
-            displayCurrency = "💎 Gram";
-          }
-
-          if (currencyType === "rub") {
-            displayCurrency = "₽ Rub";
-          }
+          if (currencyType === "gram") displayCurrency = "💎 Gram";
+          if (currencyType === "rub") displayCurrency = "₽ Rub";
 
           let newText = "";
-          let newMarkup = {
-            inline_keyboard: []
-          };
+          let newMarkup = { inline_keyboard: [] };
 
           if (action === "acc") {
             
-            // Уведомления
             if (lang === "en") await answerCallback(cq.id, "Offer accepted ✅", true);
             else if (lang === "cn") await answerCallback(cq.id, "已接受报价 ✅", true);
             else if (lang === "ar") await answerCallback(cq.id, "تم قبول العرض ✅", true);
@@ -2087,57 +1902,20 @@ export default {
             const finalUrl = "https://t.me/" + targetReceiver;
 
             if (lang === "en") {
-              newText =
-                `✅ <b>Accepted</b>\n\n` +
-                `To receive <b>${amount} ${displayCurrency}</b>, send the gift to the seller.`;
-              newMarkup = {
-                inline_keyboard: [[
-                  {
-                    text: "Send Gift",
-                    url: finalUrl
-                  }
-                ]]
-              };
+              newText = `✅ <b>Accepted</b>\n\nTo receive <b>${amount} ${displayCurrency}</b>, send the gift to the seller.`;
+              newMarkup = { inline_keyboard: [[{ text: "Send Gift", url: finalUrl }]] };
             } else if (lang === "cn") {
-              newText =
-                `✅ <b>已接受</b>\n\n` +
-                `要获得 <b>${amount} ${displayCurrency}</b>，请将礼物发送给卖家。`;
-              newMarkup = {
-                inline_keyboard: [[
-                  {
-                    text: "发送礼物",
-                    url: finalUrl
-                  }
-                ]]
-              };
+              newText = `✅ <b>已接受</b>\n\n要获得 <b>${amount} ${displayCurrency}</b>，请将礼物发送给卖家。`;
+              newMarkup = { inline_keyboard: [[{ text: "发送礼物", url: finalUrl }]] };
             } else if (lang === "ar") {
-              newText =
-                `✅ <b>مقبول</b>\n\n` +
-                `لتلقي <b>${amount} ${displayCurrency}</b>، يرجى إرسال الهدية إلى البائع。`;
-              newMarkup = {
-                inline_keyboard: [[
-                  {
-                    text: "إرسال الهدية",
-                    url: finalUrl
-                  }
-                ]]
-              };
+              newText = `✅ <b>مقبول</b>\n\nلتلقي <b>${amount} ${displayCurrency}</b>، يرجى إرسال الهدية إلى البائع。`;
+              newMarkup = { inline_keyboard: [[{ text: "إرسال الهدية", url: finalUrl }]] };
             } else {
-              newText =
-                `✅ <b>Принято</b>\n\n` +
-                `Чтобы получить <b>${amount} ${displayCurrency}</b>, передайте подарок продавцу.`;
-              newMarkup = {
-                inline_keyboard: [[
-                  {
-                    text: "Передать подарок",
-                    url: finalUrl
-                  }
-                ]]
-              };
+              newText = `✅ <b>Принято</b>\n\nЧтобы получить <b>${amount} ${displayCurrency}</b>, передайте подарок продавцу.`;
+              newMarkup = { inline_keyboard: [[{ text: "Передать подарок", url: finalUrl }]] };
             }
 
           } else {
-            // Отклонение
             if (lang === "en") await answerCallback(cq.id, "Offer declined ❌", true);
             else if (lang === "cn") await answerCallback(cq.id, "已拒绝报价 ❌", true);
             else if (lang === "ar") await answerCallback(cq.id, "تم رفض العرض ❌", true);
@@ -2159,10 +1937,7 @@ export default {
                 disable_web_page_preview: true
               }, BOT_TOKEN);
             } catch (err) {
-              console.error(
-                "Ошибка изменения inline-оффера:",
-                err.message
-              );
+              console.error("Ошибка изменения inline-оффера:", err.message);
             }
 
           } else if (cq.message) {
@@ -2179,17 +1954,11 @@ export default {
               }, BOT_TOKEN);
 
               try {
-                await callApi("deleteMessage", {
-                  chat_id: chatId,
-                  message_id: messageId
-                }, BOT_TOKEN);
+                await callApi("deleteMessage", { chat_id: chatId, message_id: messageId }, BOT_TOKEN);
               } catch (e) {}
 
             } catch (err) {
-              console.error(
-                "Ошибка обработки оффера:",
-                err.message
-              );
+              console.error("Ошибка обработки оффера:", err.message);
             }
           }
         }
@@ -2198,15 +1967,8 @@ export default {
       return new Response("OK", { status: 200 });
 
     } catch (error) {
-      console.error(
-        "КРИТИЧЕСКАЯ ОШИБКА:",
-        error.message
-      );
-
-      return new Response(
-        "Error: " + error.message,
-        { status: 500 }
-      );
+      console.error("КРИТИЧЕСКАЯ ОШИБКА:", error.message);
+      return new Response("Error: " + error.message, { status: 500 });
     }
   }
 };
@@ -2216,32 +1978,22 @@ export default {
 // ==========================================
 
 async function callApi(method, body, token) {
-  const url =
-    `https://api.telegram.org/bot${token}/${method}`;
+  const url = `https://api.telegram.org/bot${token}/${method}`;
 
   try {
     const response = await fetch(url, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body)
     });
 
     const data = await response.json();
-
-    if (!data.ok) {
-      throw new Error(data.description);
-    }
+    if (!data.ok) throw new Error(data.description);
 
     return data;
 
   } catch (e) {
-    console.error(
-      `Ошибка API [${method}]:`,
-      e.message
-    );
-
+    console.error(`Ошибка API [${method}]:`, e.message);
     throw e;
   }
 }
