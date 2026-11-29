@@ -2,7 +2,7 @@ const ADMIN_ID = 5151757168;
 const WEBHOOK_SECRET = "GarisOffer9231998";
 const TON_WALLET = "UQChRfzub4CLp2FAV998bfowFC4eE3aqIRQQeZinoajQ0oOG";
 const BOT_USERNAME = "GarisOfferRobot";
-const CHANNEL_ID = "@GarisOffer";
+const CHANNEL_ID = "@GarisOfferChanel";
 
 export default {
   async fetch(request, env, ctx) {
@@ -170,13 +170,6 @@ export default {
             reward = `⭐ Скидка ${p.rewardValue} Stars`;
           } else if (p.rewardType === "ton") {
             reward = `💎 Скидка ${p.rewardValue} TON`;
-          } else if (
-            p.discountStars !== undefined ||
-            p.discountTon !== undefined
-          ) {
-            reward =
-              `⭐ ${p.discountStars || 0} Stars` +
-              ` / 💎 ${p.discountTon || 0} TON`;
           }
 
           const uses = Number(p.uses || 0);
@@ -552,10 +545,10 @@ export default {
       }
 
       // ==========================================
-      // АДМИН: /deletepromo
+      // АДМИН: /removepromo
       // ==========================================
 
-      if (update.message?.text?.startsWith("/deletepromo ")) {
+      if (update.message?.text?.startsWith("/removepromo ")) {
         if (update.message.from.id !== ADMIN_ID) {
           return new Response("OK");
         }
@@ -687,9 +680,6 @@ export default {
           discountStars = Number(promo.rewardValue || 0);
         } else if (promo.rewardType === "ton") {
           discountTon = Number(promo.rewardValue || 0);
-        } else {
-          discountStars = Number(promo.discountStars || 0);
-          discountTon = Number(promo.discountTon || 0);
         }
 
         const newStars = Math.max(
@@ -1079,6 +1069,7 @@ export default {
             `🔒 <b>У вас нет доступа.</b>\n\n` +
             `Вы можете купить доступ, нажав на кнопку ниже.`;
 
+          // Убрана кнопка "Наша группа" отсюда
           startMarkup = [
             [{
               text: "💳 Купить доступ",
@@ -1087,10 +1078,6 @@ export default {
             [{
               text: "⭐ Наши отзывы",
               url: "https://t.me/GarisOfferOtz"
-            }],
-            [{
-              text: "👥 Наша группа",
-              url: "https://t.me/+24x_cIR6se01NWQy"
             }]
           ];
         }
@@ -1569,6 +1556,7 @@ export default {
                 `🔒 <b>У вас нет доступа.</b>\n\n` +
                 `Вы можете купить доступ, нажав на кнопку ниже.`;
 
+              // Убрана кнопка "Наша группа" отсюда
               startMarkup = [
                 [{
                   text: "💳 Купить доступ",
@@ -1577,10 +1565,6 @@ export default {
                 [{
                   text: "⭐ Наши отзывы",
                   url: "https://t.me/GarisOfferOtz"
-                }],
-                [{
-                  text: "👥 Наша группа",
-                  url: "https://t.me/+24x_cIR6se01NWQy"
                 }]
               ];
             }
@@ -1622,6 +1606,7 @@ export default {
             `⚠️ <b>Важно:</b> Покупайте ровно ${BASE_STARS_PRICE} звезд (пополнение баланса, не подарком). Если покупаете подарком — учитывайте комиссию при его обмене на звезды!\n\n` +
             `<i>После выбора способа вы получите реквизиты для оплаты.</i>`;
 
+          // Убрана кнопка "Наши отзывы" отсюда
           const buyMarkup = {
             inline_keyboard: [
               [{
@@ -1635,10 +1620,6 @@ export default {
               [{
                 text: "🎁 Ввести промокод",
                 callback_data: "enter_promo"
-              }],
-              [{
-                text: "⭐ Наши отзывы",
-                url: "https://t.me/GarisOfferOtz"
               }]
             ]
           };
@@ -2016,6 +1997,7 @@ export default {
               `🔒 <b>У вас нет доступа.</b>\n\n` +
               `Вы можете купить доступ, нажав на кнопку ниже.`;
 
+            // Убрана кнопка "Наша группа" отсюда
             startMarkup = [
               [{
                 text: "💳 Купить доступ",
@@ -2024,10 +2006,6 @@ export default {
               [{
                 text: "⭐ Наши отзывы",
                 url: "https://t.me/GarisOfferOtz"
-              }],
-              [{
-                text: "👥 Наша группа",
-                url: "https://t.me/+24x_cIR6se01NWQy"
               }]
             ];
           }
