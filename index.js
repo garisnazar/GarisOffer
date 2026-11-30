@@ -3,7 +3,7 @@ const WEBHOOK_SECRET = "GarisOffer9231998";
 const TON_WALLET = "UQChRfzub4CLp2FAV998bfowFC4eE3aqIRQQeZinoajQ0oOG";
 const BOT_USERNAME = "GarisOfferRobot";
 const CHANNEL_ID = "@GarisOffer";
-const RUB_CARD = "2202 2088 5803 3443"; // Твоя карта для приема рублей
+const RUB_CARD = "2200 7021 2898 9337"; // Твоя карта для приема рублей
 
 export default {
   async fetch(request, env, ctx) {
