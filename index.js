@@ -1,9 +1,13 @@
-const ADMIN_ID = 9021098137;
+// ТЕПЕРЬ ДВА АДМИНА
+const ADMIN_IDS = [5151757168, 9021098137]; 
 const WEBHOOK_SECRET = "GarisOffer9231998";
 const TON_WALLET = "UQChRfzub4CLp2FAV998bfowFC4eE3aqIRQQeZinoajQ0oOG";
 const BOT_USERNAME = "GarisOfferRobot";
 const CHANNEL_ID = "@GarisOffer";
-const RUB_CARD = "2200 7021 2898 9337"; // Твоя карта для приема рублей
+const RUB_CARD = "2200 2088 5803 3443"; // Карта для приема рублей
+
+// НОМЕР ТЕЛЕФОНА ДЛЯ СБП
+const SBP_PHONE = "+79026517463"; 
 
 export default {
   async fetch(request, env, ctx) {
@@ -49,7 +53,7 @@ export default {
       }
 
       async function checkAccess(userId, username) {
-        if (userId === ADMIN_ID) return true;
+        if (ADMIN_IDS.includes(userId)) return true; // Проверка обоих админов
         if (!kv) return false;
 
         const byId = await kv.get(`allowed_id:${userId}`);
@@ -284,13 +288,16 @@ export default {
         };
 
         try {
-          await callApi("sendPhoto", {
-            chat_id: ADMIN_ID,
-            photo: photoId,
-            caption: adminText,
-            parse_mode: "HTML",
-            reply_markup: adminMarkup
-          }, BOT_TOKEN);
+          // Отправляем чек обоим админам
+          for (const adminId of ADMIN_IDS) {
+            await callApi("sendPhoto", {
+              chat_id: adminId,
+              photo: photoId,
+              caption: adminText,
+              parse_mode: "HTML",
+              reply_markup: adminMarkup
+            }, BOT_TOKEN);
+          }
 
           await callApi("sendMessage", {
             chat_id: chatId,
@@ -326,7 +333,7 @@ export default {
       // ==========================================
 
       if (update.message?.text?.startsWith("/setprice ")) {
-        if (update.message.from.id !== ADMIN_ID) {
+        if (!ADMIN_IDS.includes(update.message.from.id)) {
           return new Response("OK");
         }
 
@@ -373,7 +380,7 @@ export default {
       // ==========================================
 
       if (update.message?.text?.startsWith("/createpromo")) {
-        if (update.message.from.id !== ADMIN_ID) {
+        if (!ADMIN_IDS.includes(update.message.from.id)) {
           return new Response("OK");
         }
 
@@ -534,7 +541,7 @@ export default {
         update.message?.text === "/promos" ||
         update.message?.text?.startsWith("/promos@")
       ) {
-        if (update.message.from.id !== ADMIN_ID) {
+        if (!ADMIN_IDS.includes(update.message.from.id)) {
           return new Response("OK");
         }
 
@@ -550,7 +557,7 @@ export default {
       // ==========================================
 
       if (update.message?.text?.startsWith("/removepromo ")) {
-        if (update.message.from.id !== ADMIN_ID) {
+        if (!ADMIN_IDS.includes(update.message.from.id)) {
           return new Response("OK");
         }
 
@@ -743,7 +750,7 @@ export default {
       ) {
         const senderId = update.message.from.id;
 
-        if (senderId !== ADMIN_ID) {
+        if (!ADMIN_IDS.includes(senderId)) {
           return new Response("OK");
         }
 
@@ -769,7 +776,7 @@ export default {
               for (const key of list.keys) {
                 if (
                   key.name.startsWith("allowed_") &&
-                  key.name !== `allowed_id:${ADMIN_ID}`
+                  !ADMIN_IDS.includes(parseInt(key.name.replace("allowed_id:", ""))) // Не удаляем админов
                 ) {
                   keysToDelete.push(key.name);
                 }
@@ -865,7 +872,7 @@ export default {
       // ==========================================
 
       if (update.message?.text?.startsWith("/text ")) {
-        if (update.message.from.id !== ADMIN_ID) {
+        if (!ADMIN_IDS.includes(update.message.from.id)) {
           return new Response("OK");
         }
 
@@ -930,7 +937,7 @@ export default {
         const senderId = update.message.from.id;
         const chatId = update.message.chat.id;
 
-        if (senderId !== ADMIN_ID) {
+        if (!ADMIN_IDS.includes(senderId)) {
           return new Response("OK");
         }
 
@@ -1001,7 +1008,7 @@ export default {
           }
         }
 
-        if (userId !== ADMIN_ID) {
+        if (!ADMIN_IDS.includes(userId)) {
           const subscribed = await isSubscribed(userId);
 
           if (!subscribed) {
@@ -1102,7 +1109,7 @@ export default {
         const userId = iq.from.id;
         const username = iq.from.username || "";
 
-        if (userId !== ADMIN_ID) {
+        if (!ADMIN_IDS.includes(userId)) {
           const subscribed = await isSubscribed(userId);
           if (!subscribed) return new Response("OK");
         }
@@ -1338,7 +1345,7 @@ export default {
         // ------------------------------------------
 
         if (cq.data.startsWith("promolist|")) {
-          if (cq.from.id !== ADMIN_ID) {
+          if (!ADMIN_IDS.includes(cq.from.id)) {
             await answerCallback(cq.id, "⛔ Эта панель доступна только админу.", true);
             return new Response("OK");
           }
@@ -1354,7 +1361,7 @@ export default {
         // ------------------------------------------
 
         if (cq.data.startsWith("promodel|")) {
-          if (cq.from.id !== ADMIN_ID) {
+          if (!ADMIN_IDS.includes(cq.from.id)) {
             await answerCallback(cq.id, "⛔ Только администратор может удалять промокоды.", true);
             return new Response("OK");
           }
@@ -1401,7 +1408,7 @@ export default {
         // ------------------------------------------
 
         if (cq.data.startsWith("promoconfirm|")) {
-          if (cq.from.id !== ADMIN_ID) {
+          if (!ADMIN_IDS.includes(cq.from.id)) {
             await answerCallback(cq.id, "⛔ Только администратор может удалять промокоды.", true);
             return new Response("OK");
           }
@@ -1507,14 +1514,16 @@ export default {
             `💳 <b>Выберите способ оплаты:</b>\n\n` +
             `1. <b>${BASE_STARS_PRICE} ⭐ Stars</b> (перевод на аккаунт)\n` +
             `2. <b>${BASE_TON_PRICE} 💎 TON</b> (перевод на кошелек)\n` +
-            `3. <b>250 ₽ RUB</b> (перевод на карту)\n\n` +
+            `3. <b>250 ₽ RUB</b> (перевод на карту)\n` +
+            `4. <b>250 ₽ СБП</b> (по номеру телефона)\n\n` +
             `<i>После выбора способа вы получите реквизиты для оплаты.</i>`;
 
           const buyMarkup = {
             inline_keyboard: [
               [{ text: `⭐ Оплатить ${BASE_STARS_PRICE} Stars`, callback_data: "pay_stars" }],
               [{ text: `💎 Оплатить ${BASE_TON_PRICE} TON`, callback_data: "pay_ton" }],
-              [{ text: `💳 Оплатить 250 RUB`, callback_data: "pay_rub" }], // NEW
+              [{ text: `💳 Оплатить 250 RUB (Карта)`, callback_data: "pay_rub" }],
+              [{ text: `🏦 Оплатить 250 RUB (СБП)`, callback_data: "pay_sbp" }],
               [{ text: "🎁 Ввести промокод", callback_data: "enter_promo" }]
             ]
           };
@@ -1545,7 +1554,7 @@ export default {
         }
 
         // ------------------------------------------
-        // ОПЛАТА STARS (МЕНЮ 2)
+        // ОПЛАТА STARS (БЕЗ ПОДАРКОВ)
         // ------------------------------------------
 
         if (cq.data === "pay_stars") {
@@ -1553,17 +1562,12 @@ export default {
 
           const text =
             `⭐ <b>Оплата доступа (${BASE_STARS_PRICE} Stars)</b>\n\n` +
-            `Переведите ${BASE_STARS_PRICE} звезд на аккаунт <b>@gwrex</b>.\n\n` +
-            `⚠️ <i>После оплаты нажмите кнопку «Я оплатил» и отправьте скриншот чека!</i>`;
+            `Переведите ровно <b>${BASE_STARS_PRICE} звезд</b> на аккаунт <b>@gwrex</b>.\n\n` +
+            `⚠️ <i>Подарки не принимаются. Только прямой перевод звезд.</i>\n\n` +
+            `После перевода нажмите кнопку «Я оплатил» и отправьте скриншот чека!`;
 
           const markup = {
             inline_keyboard: [
-              [
-                {
-                  text: "🛒 Где купить Stars?",
-                  callback_data: "where_to_buy_stars"
-                }
-              ],
               [
                 {
                   text: "✅ Я оплатил",
@@ -1589,23 +1593,30 @@ export default {
         }
 
         // ------------------------------------------
-        // ГДЕ КУПИТЬ STARS (ИНФО)
+        // ОПЛАТА RUB (КАРТА)
         // ------------------------------------------
 
-        if (cq.data === "where_to_buy_stars") {
+        if (cq.data === "pay_rub") {
           await answerCallback(cq.id);
 
           const text =
-            `🛒 <b>Где купить Stars?</b>\n\n` +
-            `Вы можете приобрести звезды на площадках <b>FunPay</b> или <b>Playerok</b>.\n\n` +
-            `Либо просто отправить подарок стоимостью <b>3 алмаза</b> (учитывайте комиссию при обмене подарка на звезды) на аккаунт <b>@gwrex</b>.`;
+            `💳 <b>Оплата 250 RUB (Перевод на карту)</b>\n\n` +
+            `Переведите <b>250 рублей</b> на карту:\n` +
+            `<code>${RUB_CARD}</code>\n\n` +
+            `⚠️ <i>После оплаты нажмите кнопку «Я оплатил» и отправьте скриншот чека!</i>`;
 
           const markup = {
             inline_keyboard: [
               [
                 {
-                  text: "⬅️ Назад к оплате",
-                  callback_data: "pay_stars"
+                  text: "✅ Я оплатил",
+                  callback_data: "paid_check"
+                }
+              ],
+              [
+                {
+                  text: "⬅️ Назад к выбору",
+                  callback_data: "buy_access"
                 }
               ]
             ]
@@ -1615,22 +1626,21 @@ export default {
             chat_id: cq.message.chat.id,
             text,
             parse_mode: "HTML",
-            reply_markup: markup,
-            disable_web_page_preview: true
+            reply_markup: markup
           }, BOT_TOKEN);
         }
 
         // ------------------------------------------
-        // ОПЛАТА RUB (НОВОЕ)
+        // ОПЛАТА СБП
         // ------------------------------------------
 
-        if (cq.data === "pay_rub") {
+        if (cq.data === "pay_sbp") {
           await answerCallback(cq.id);
 
           const text =
-            `💳 <b>Оплата 250 RUB</b>\n\n` +
-            `Переведите <b>250 рублей</b> на карту:\n` +
-            `<code>${RUB_CARD}</code>\n\n` +
+            `🏦 <b>Оплата 250 RUB (СБП)</b>\n\n` +
+            `Переведите <b>250 рублей</b> через СБП по номеру телефона:\n` +
+            `<code>${SBP_PHONE}</code>\n\n` +
             `⚠️ <i>После оплаты нажмите кнопку «Я оплатил» и отправьте скриншот чека!</i>`;
 
           const markup = {
@@ -1721,7 +1731,8 @@ export default {
 
           const text =
             `⭐ <b>Оплата ${price} Stars (со скидкой)</b>\n\n` +
-            `Переведите ${price} звезд на аккаунт: <a href="https://t.me/gwrex">клик</a>\n\n` +
+            `Переведите ровно <b>${price} звезд</b> на аккаунт: <a href="https://t.me/gwrex">клик</a>\n\n` +
+            `⚠️ <i>Подарки не принимаются.</i>\n\n` +
             `После перевода нажмите кнопку ниже и отправьте скриншот чека.`;
 
           const markup = {
@@ -1775,7 +1786,7 @@ export default {
         // ==========================================
 
         if (cq.data.startsWith("approve_") || cq.data.startsWith("reject_")) {
-          if (cq.from.id !== ADMIN_ID) {
+          if (!ADMIN_IDS.includes(cq.from.id)) {
             await answerCallback(cq.id, "⛔ Вы не админ.", true);
             return new Response("OK");
           }
