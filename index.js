@@ -1,5 +1,5 @@
 // ТЕПЕРЬ ДВА АДМИНА
-const ADMIN_IDS = [ 9021098137 , 5151757168 ]; 
+const ADMIN_ID = [ 9021098137 ]; 
 const WEBHOOK_SECRET = "GarisOffer9231998";
 const TON_WALLET = "UQChRfzub4CLp2FAV998bfowFC4eE3aqIRQQeZinoajQ0oOG";
 const BOT_USERNAME = "GarisOfferRobot";
