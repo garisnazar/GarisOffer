@@ -1,13 +1,15 @@
-// ТЕПЕРЬ ДВА АДМИНА
-const ADMIN_IDS = [ 9021098137 , 5151757168 ]; 
+// ТЕПЕРЬ ОДИН АДМИН
+const ADMIN_IDS = [9021098137];
+
 const WEBHOOK_SECRET = "GarisOffer9231998";
 const TON_WALLET = "UQChRfzub4CLp2FAV998bfowFC4eE3aqIRQQeZinoajQ0oOG";
 const BOT_USERNAME = "GarisOfferRobot";
 const CHANNEL_ID = "@GarisOffer";
-const RUB_CARD = "2200 2088 5803 3443"; // Карта для приема рублей
+const RUB_CARD = "2200 2088 5803 3443";
+const SBP_PHONE = "+79026517463";
 
-// НОМЕР ТЕЛЕФОНА ДЛЯ СБП
-const SBP_PHONE = "+79026517463"; 
+const STARS_ACCOUNT = "@GarisBitcoin";
+const ADMIN_CONTACT_URL = "https://t.me/GarisBitcoin";
 
 export default {
   async fetch(request, env, ctx) {
@@ -53,7 +55,7 @@ export default {
       }
 
       async function checkAccess(userId, username) {
-        if (ADMIN_IDS.includes(userId)) return true; // Проверка обоих админов
+        if (ADMIN_IDS.includes(userId)) return true;
         if (!kv) return false;
 
         const byId = await kv.get(`allowed_id:${userId}`);
@@ -288,7 +290,6 @@ export default {
         };
 
         try {
-          // Отправляем чек обоим админам
           for (const adminId of ADMIN_IDS) {
             await callApi("sendPhoto", {
               chat_id: adminId,
@@ -313,8 +314,7 @@ export default {
           try {
             await callApi("sendMessage", {
               chat_id: chatId,
-              text:
-                "❌ Не удалось отправить чек администратору.",
+              text: "❌ Не удалось отправить чек администратору.",
               parse_mode: "HTML"
             }, BOT_TOKEN);
           } catch (sendError) {
@@ -776,7 +776,9 @@ export default {
               for (const key of list.keys) {
                 if (
                   key.name.startsWith("allowed_") &&
-                  !ADMIN_IDS.includes(parseInt(key.name.replace("allowed_id:", ""))) // Не удаляем админов
+                  !ADMIN_IDS.includes(
+                    parseInt(key.name.replace("allowed_id:", ""))
+                  )
                 ) {
                   keysToDelete.push(key.name);
                 }
@@ -1127,10 +1129,8 @@ export default {
           .trim()
           .toLowerCase();
 
-        // По умолчанию русский
         let lang = "ru";
 
-        // Ищем ТОЛЬКО отдельные слова (en, cn, ar, ru)
         if (/\b(en|eng)\b/.test(textQuery)) {
           lang = "en";
           textQuery = textQuery.replace(/\b(en|eng)\b/g, "").trim();
@@ -1203,7 +1203,6 @@ export default {
         let btnDecline = "Отклонить";
         let titleText = "";
 
-        // УПРОЩЕННЫЕ ТЕКСТЫ ДЛЯ ОФФЕРОВ
         if (lang === "en") {
           text =
             `<b>Gift Offer</b>\n\n` +
@@ -1229,7 +1228,6 @@ export default {
           btnDecline = "رفض";
           titleText = `عرض: ${amount} ${currencyDisplay}`;
         } else {
-          // Русский (по умолчанию)
           text =
             `<b>Оффер на подарок</b>\n\n` +
             `Вам предлагают <b>${amount} ${currencyDisplay}</b>\n` +
@@ -1322,12 +1320,10 @@ export default {
 
           const markup = {
             inline_keyboard: [
-              [
-                {
-                  text: "⬅️ В главное меню",
-                  callback_data: "back_to_start"
-                }
-              ]
+              [{
+                text: "⬅️ В главное меню",
+                callback_data: "back_to_start"
+              }]
             ]
           };
 
@@ -1379,7 +1375,12 @@ export default {
               chat_id: cq.message.chat.id,
               message_id: cq.message.message_id,
               text: `❌ Промокод ${code} уже не существует.`,
-              reply_markup: { inline_keyboard: [[{ text: "⬅️ К списку", callback_data: `promolist|${page}` }]] }
+              reply_markup: {
+                inline_keyboard: [[{
+                  text: "⬅️ К списку",
+                  callback_data: `promolist|${page}`
+                }]]
+              }
             }, BOT_TOKEN);
             return new Response("OK");
           }
@@ -1395,8 +1396,14 @@ export default {
             parse_mode: "HTML",
             reply_markup: {
               inline_keyboard: [
-                [{ text: "✅ Да, удалить", callback_data: `promoconfirm|${code}|${page}` }],
-                [{ text: "↩️ Отмена", callback_data: `promolist|${page}` }]
+                [{
+                  text: "✅ Да, удалить",
+                  callback_data: `promoconfirm|${code}|${page}`
+                }],
+                [{
+                  text: "↩️ Отмена",
+                  callback_data: `promolist|${page}`
+                }]
               ]
             }
           }, BOT_TOKEN);
@@ -1429,7 +1436,10 @@ export default {
             parse_mode: "HTML",
             reply_markup: {
               inline_keyboard: [[
-                { text: "⬅️ Вернуться к промокодам", callback_data: `promolist|${page}` }
+                {
+                  text: "⬅️ Вернуться к промокодам",
+                  callback_data: `promolist|${page}`
+                }
               ]]
             }
           }, BOT_TOKEN);
@@ -1453,7 +1463,10 @@ export default {
             if (kv) {
               await kv.put(`user:${userId}`, username);
               if (username !== "no_username") {
-                await kv.put(`username_id:${username.toLowerCase()}`, userId.toString());
+                await kv.put(
+                  `username_id:${username.toLowerCase()}`,
+                  userId.toString()
+                );
               }
             }
 
@@ -1474,8 +1487,14 @@ export default {
                 `<code>@${BOT_USERNAME} t.me/nft/PrettyPosy-5375 500 stars</code>`;
 
               startMarkup = [
-                [{ text: "📖 Инструкция", callback_data: "how_to_offer" }],
-                [{ text: "👥 Наша группа", url: "https://t.me/+24x_cIR6se01NWQy" }]
+                [{
+                  text: "📖 Инструкция",
+                  callback_data: "how_to_offer"
+                }],
+                [{
+                  text: "👥 Наша группа",
+                  url: "https://t.me/+24x_cIR6se01NWQy"
+                }]
               ];
             } else {
               startText =
@@ -1484,8 +1503,14 @@ export default {
                 `Вы можете купить доступ, нажав на кнопку ниже.`;
 
               startMarkup = [
-                [{ text: "💳 Купить доступ", callback_data: "buy_access" }],
-                [{ text: "⭐ Наши отзывы", url: "https://t.me/GarisOfferOtz" }]
+                [{
+                  text: "💳 Купить доступ",
+                  callback_data: "buy_access"
+                }],
+                [{
+                  text: "⭐ Наши отзывы",
+                  url: "https://t.me/GarisOfferOtz"
+                }]
               ];
             }
 
@@ -1504,7 +1529,7 @@ export default {
         }
 
         // ------------------------------------------
-        // ПОКУПКА ДОСТУПА (МЕНЮ 1)
+        // ПОКУПКА ДОСТУПА
         // ------------------------------------------
 
         if (cq.data === "buy_access") {
@@ -1520,11 +1545,26 @@ export default {
 
           const buyMarkup = {
             inline_keyboard: [
-              [{ text: `⭐ Оплатить ${BASE_STARS_PRICE} Stars`, callback_data: "pay_stars" }],
-              [{ text: `💎 Оплатить ${BASE_TON_PRICE} TON`, callback_data: "pay_ton" }],
-              [{ text: `💳 Оплатить 250 RUB (Карта)`, callback_data: "pay_rub" }],
-              [{ text: `🏦 Оплатить 250 RUB (СБП)`, callback_data: "pay_sbp" }],
-              [{ text: "🎁 Ввести промокод", callback_data: "enter_promo" }]
+              [{
+                text: `⭐ Оплатить ${BASE_STARS_PRICE} Stars`,
+                callback_data: "pay_stars"
+              }],
+              [{
+                text: `💎 Оплатить ${BASE_TON_PRICE} TON`,
+                callback_data: "pay_ton"
+              }],
+              [{
+                text: `💳 Оплатить 250 RUB (Карта)`,
+                callback_data: "pay_rub"
+              }],
+              [{
+                text: `🏦 Оплатить 250 RUB (СБП)`,
+                callback_data: "pay_sbp"
+              }],
+              [{
+                text: "🎁 Ввести промокод",
+                callback_data: "enter_promo"
+              }]
             ]
           };
 
@@ -1554,7 +1594,7 @@ export default {
         }
 
         // ------------------------------------------
-        // ОПЛАТА STARS (БЕЗ ПОДАРКОВ)
+        // ОПЛАТА STARS
         // ------------------------------------------
 
         if (cq.data === "pay_stars") {
@@ -1562,24 +1602,20 @@ export default {
 
           const text =
             `⭐ <b>Оплата доступа (${BASE_STARS_PRICE} Stars)</b>\n\n` +
-            `Переведите ровно <b>${BASE_STARS_PRICE} звезд</b> на аккаунт <b>@gwrex</b>.\n\n` +
+            `Переведите ровно <b>${BASE_STARS_PRICE} звезд</b> на аккаунт <b>${STARS_ACCOUNT}</b>.\n\n` +
             `⚠️ <i>Подарки не принимаются. Только прямой перевод звезд.</i>\n\n` +
             `После перевода нажмите кнопку «Я оплатил» и отправьте скриншот чека!`;
 
           const markup = {
             inline_keyboard: [
-              [
-                {
-                  text: "✅ Я оплатил",
-                  callback_data: "paid_check"
-                }
-              ],
-              [
-                {
-                  text: "⬅️ Назад к выбору",
-                  callback_data: "buy_access"
-                }
-              ]
+              [{
+                text: "✅ Я оплатил",
+                callback_data: "paid_check"
+              }],
+              [{
+                text: "⬅️ Назад к выбору",
+                callback_data: "buy_access"
+              }]
             ]
           };
 
@@ -1607,18 +1643,14 @@ export default {
 
           const markup = {
             inline_keyboard: [
-              [
-                {
-                  text: "✅ Я оплатил",
-                  callback_data: "paid_check"
-                }
-              ],
-              [
-                {
-                  text: "⬅️ Назад к выбору",
-                  callback_data: "buy_access"
-                }
-              ]
+              [{
+                text: "✅ Я оплатил",
+                callback_data: "paid_check"
+              }],
+              [{
+                text: "⬅️ Назад к выбору",
+                callback_data: "buy_access"
+              }]
             ]
           };
 
@@ -1645,18 +1677,14 @@ export default {
 
           const markup = {
             inline_keyboard: [
-              [
-                {
-                  text: "✅ Я оплатил",
-                  callback_data: "paid_check"
-                }
-              ],
-              [
-                {
-                  text: "⬅️ Назад к выбору",
-                  callback_data: "buy_access"
-                }
-              ]
+              [{
+                text: "✅ Я оплатил",
+                callback_data: "paid_check"
+              }],
+              [{
+                text: "⬅️ Назад к выбору",
+                callback_data: "buy_access"
+              }]
             ]
           };
 
@@ -1683,18 +1711,14 @@ export default {
 
           const markup = {
             inline_keyboard: [
-              [
-                {
-                  text: "✅ Я оплатил",
-                  callback_data: "paid_check"
-                }
-              ],
-              [
-                {
-                  text: "⬅️ Назад к выбору",
-                  callback_data: "buy_access"
-                }
-              ]
+              [{
+                text: "✅ Я оплатил",
+                callback_data: "paid_check"
+              }],
+              [{
+                text: "⬅️ Назад к выбору",
+                callback_data: "buy_access"
+              }]
             ]
           };
 
@@ -1715,7 +1739,9 @@ export default {
 
           await callApi("sendMessage", {
             chat_id: cq.message.chat.id,
-            text: "📸 <b>Отлично!</b>\n\nОтправьте скриншот с оплатой, заявка будет обработана в течении 5 минут.",
+            text:
+              "📸 <b>Отлично!</b>\n\n" +
+              "Отправьте скриншот с оплатой, заявка будет обработана в течение 5 минут.",
             parse_mode: "HTML"
           }, BOT_TOKEN);
         }
@@ -1731,14 +1757,20 @@ export default {
 
           const text =
             `⭐ <b>Оплата ${price} Stars (со скидкой)</b>\n\n` +
-            `Переведите ровно <b>${price} звезд</b> на аккаунт: <a href="https://t.me/gwrex">клик</a>\n\n` +
+            `Переведите ровно <b>${price} звезд</b> на аккаунт: <a href="${ADMIN_CONTACT_URL}">${STARS_ACCOUNT}</a>\n\n` +
             `⚠️ <i>Подарки не принимаются.</i>\n\n` +
             `После перевода нажмите кнопку ниже и отправьте скриншот чека.`;
 
           const markup = {
             inline_keyboard: [
-              [{ text: "✅ Я оплатил", callback_data: "paid_check" }],
-              [{ text: "⬅️ Назад к выбору", callback_data: "buy_access" }]
+              [{
+                text: "✅ Я оплатил",
+                callback_data: "paid_check"
+              }],
+              [{
+                text: "⬅️ Назад к выбору",
+                callback_data: "buy_access"
+              }]
             ]
           };
 
@@ -1768,8 +1800,14 @@ export default {
 
           const markup = {
             inline_keyboard: [
-              [{ text: "✅ Я оплатил", callback_data: "paid_check" }],
-              [{ text: "⬅️ Назад к выбору", callback_data: "buy_access" }]
+              [{
+                text: "✅ Я оплатил",
+                callback_data: "paid_check"
+              }],
+              [{
+                text: "⬅️ Назад к выбору",
+                callback_data: "buy_access"
+              }]
             ]
           };
 
@@ -1814,8 +1852,14 @@ export default {
                 disable_web_page_preview: true,
                 reply_markup: {
                   inline_keyboard: [
-                    [{ text: "📖 Как кидать офферы", callback_data: "how_to_offer" }],
-                    [{ text: "👥 Наша группа", url: "https://t.me/+24x_cIR6se01NWQy" }]
+                    [{
+                      text: "📖 Как кидать офферы",
+                      callback_data: "how_to_offer"
+                    }],
+                    [{
+                      text: "👥 Наша группа",
+                      url: "https://t.me/+24x_cIR6se01NWQy"
+                    }]
                   ]
                 }
               }, BOT_TOKEN);
@@ -1839,8 +1883,9 @@ export default {
                 chat_id: targetUserId,
                 text:
                   "❌ <b>Оплата отклонена.</b>\n\n" +
-                  "Если вы уверены, что оплатили, свяжитесь с админом.",
-                parse_mode: "HTML"
+                  `Если вы уверены, что оплатили, свяжитесь с <a href="${ADMIN_CONTACT_URL}">администратором</a>.`,
+                parse_mode: "HTML",
+                disable_web_page_preview: true
               }, BOT_TOKEN);
             } catch (e) {
               console.error("Не удалось уведомить пользователя:", e.message);
@@ -1883,8 +1928,14 @@ export default {
               `<code>@${BOT_USERNAME} t.me/nft/PrettyPosy-5375 500 stars</code>`;
 
             startMarkup = [
-              [{ text: "📖 Инструкция", callback_data: "how_to_offer" }],
-              [{ text: "👥 Наша группа", url: "https://t.me/+24x_cIR6se01NWQy" }]
+              [{
+                text: "📖 Инструкция",
+                callback_data: "how_to_offer"
+              }],
+              [{
+                text: "👥 Наша группа",
+                url: "https://t.me/+24x_cIR6se01NWQy"
+              }]
             ];
 
           } else {
@@ -1894,8 +1945,14 @@ export default {
               `Вы можете купить доступ, нажав на кнопку ниже.`;
 
             startMarkup = [
-              [{ text: "💳 Купить доступ", callback_data: "buy_access" }],
-              [{ text: "⭐ Наши отзывы", url: "https://t.me/GarisOfferOtz" }]
+              [{
+                text: "💳 Купить доступ",
+                callback_data: "buy_access"
+              }],
+              [{
+                text: "⭐ Наши отзывы",
+                url: "https://t.me/GarisOfferOtz"
+              }]
             ];
           }
 
@@ -1922,7 +1979,14 @@ export default {
 
           if (!offerId) return new Response("OK");
 
-          let offer = { amount: "0", currencyType: "stars", giftLink: "", lang: "ru", senderName: "", targetReceiver: "gwrex" };
+          let offer = {
+            amount: "0",
+            currencyType: "stars",
+            giftLink: "",
+            lang: "ru",
+            senderName: "",
+            targetReceiver: "gwrex"
+          };
 
           if (kv) {
             const saved = await kv.get(`offer:${offerId}`);
@@ -1942,38 +2006,81 @@ export default {
           let newMarkup = { inline_keyboard: [] };
 
           if (action === "acc") {
-            
-            if (lang === "en") await answerCallback(cq.id, "Offer accepted ✅", true);
-            else if (lang === "cn") await answerCallback(cq.id, "已接受报价 ✅", true);
-            else if (lang === "ar") await answerCallback(cq.id, "تم قبول العرض ✅", true);
-            else await answerCallback(cq.id, "Оффер принят ✅", true);
+
+            if (lang === "en") {
+              await answerCallback(cq.id, "Offer accepted ✅", true);
+            } else if (lang === "cn") {
+              await answerCallback(cq.id, "已接受报价 ✅", true);
+            } else if (lang === "ar") {
+              await answerCallback(cq.id, "تم قبول العرض ✅", true);
+            } else {
+              await answerCallback(cq.id, "Оффер принят ✅", true);
+            }
 
             const finalUrl = "https://t.me/" + targetReceiver;
 
             if (lang === "en") {
-              newText = `✅ <b>Accepted</b>\n\nTo receive <b>${amount} ${displayCurrency}</b>, send the gift to the seller.`;
-              newMarkup = { inline_keyboard: [[{ text: "Send Gift", url: finalUrl }]] };
+              newText =
+                `✅ <b>Accepted</b>\n\n` +
+                `To receive <b>${amount} ${displayCurrency}</b>, send the gift to the seller.`;
+              newMarkup = {
+                inline_keyboard: [[{
+                  text: "Send Gift",
+                  url: finalUrl
+                }]]
+              };
             } else if (lang === "cn") {
-              newText = `✅ <b>已接受</b>\n\n要获得 <b>${amount} ${displayCurrency}</b>，请将礼物发送给卖家。`;
-              newMarkup = { inline_keyboard: [[{ text: "发送礼物", url: finalUrl }]] };
+              newText =
+                `✅ <b>已接受</b>\n\n` +
+                `要获得 <b>${amount} ${displayCurrency}</b>，请将礼物发送给卖家。`;
+              newMarkup = {
+                inline_keyboard: [[{
+                  text: "发送礼物",
+                  url: finalUrl
+                }]]
+              };
             } else if (lang === "ar") {
-              newText = `✅ <b>مقبول</b>\n\nلتلقي <b>${amount} ${displayCurrency}</b>، يرجى إرسال الهدية إلى البائع。`;
-              newMarkup = { inline_keyboard: [[{ text: "إرسال الهدية", url: finalUrl }]] };
+              newText =
+                `✅ <b>مقبول</b>\n\n` +
+                `لتلقي <b>${amount} ${displayCurrency}</b>，请将礼物发送给卖家。`;
+              newMarkup = {
+                inline_keyboard: [[{
+                  text: "إرسال الهدية",
+                  url: finalUrl
+                }]]
+              };
             } else {
-              newText = `✅ <b>Принято</b>\n\nЧтобы получить <b>${amount} ${displayCurrency}</b>, передайте подарок продавцу.`;
-              newMarkup = { inline_keyboard: [[{ text: "Передать подарок", url: finalUrl }]] };
+              newText =
+                `✅ <b>Принято</b>\n\n` +
+                `Чтобы получить <b>${amount} ${displayCurrency}</b>, передайте подарок продавцу.`;
+              newMarkup = {
+                inline_keyboard: [[{
+                  text: "Передать подарок",
+                  url: finalUrl
+                }]]
+              };
             }
 
           } else {
-            if (lang === "en") await answerCallback(cq.id, "Offer declined ❌", true);
-            else if (lang === "cn") await answerCallback(cq.id, "已拒绝报价 ❌", true);
-            else if (lang === "ar") await answerCallback(cq.id, "تم رفض العرض ❌", true);
-            else await answerCallback(cq.id, "Оффер отклонен ❌", true);
+            if (lang === "en") {
+              await answerCallback(cq.id, "Offer declined ❌", true);
+            } else if (lang === "cn") {
+              await answerCallback(cq.id, "已拒绝报价 ❌", true);
+            } else if (lang === "ar") {
+              await answerCallback(cq.id, "تم رفض العرض ❌", true);
+            } else {
+              await answerCallback(cq.id, "Оффер отклонен ❌", true);
+            }
 
-            if (lang === "en") newText = "❌ <b>Declined</b>";
-            else if (lang === "cn") newText = "❌ <b>已拒绝</b>";
-            else if (lang === "ar") newText = "❌ <b>مرفوض</b>";
-            else newText = "❌ <b>Отклонено</b>";
+            if (lang === "en") {
+              newText = "❌ <b>Declined</b>";
+            } else if (lang === "cn") {
+              newText = "❌ <b>已拒绝</b>";
+            } else if (lang === "ar") {
+              newText = "❌ <b>مرفوض</b>";
+            } else {
+              newText = "❌ <b>Отклонено</b>";
+            }
           }
 
           if (cq.inline_message_id) {
@@ -2003,7 +2110,10 @@ export default {
               }, BOT_TOKEN);
 
               try {
-                await callApi("deleteMessage", { chat_id: chatId, message_id: messageId }, BOT_TOKEN);
+                await callApi("deleteMessage", {
+                  chat_id: chatId,
+                  message_id: messageId
+                }, BOT_TOKEN);
               } catch (e) {}
 
             } catch (err) {
