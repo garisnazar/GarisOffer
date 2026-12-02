@@ -11,6 +11,9 @@ const SBP_PHONE = "+79026517463";
 const STARS_ACCOUNT = "@GarisBitcoin";
 const ADMIN_CONTACT_URL = "https://t.me/GarisBitcoin";
 
+// НОВАЯ ССЫЛКА НА ГРУППУ
+const GROUP_LINK = "https://t.me/+EIxfaEnT7OI5MDVi";
+
 export default {
   async fetch(request, env, ctx) {
     const BOT_TOKEN = env.BOT_TOKEN;
@@ -1070,7 +1073,7 @@ export default {
             }],
             [{
               text: "👥 Наша группа",
-              url: "https://t.me/+24x_cIR6se01NWQy"
+              url: GROUP_LINK // ИЗМЕНЕНО
             }]
           ];
         } else {
@@ -1493,7 +1496,7 @@ export default {
                 }],
                 [{
                   text: "👥 Наша группа",
-                  url: "https://t.me/+24x_cIR6se01NWQy"
+                  url: GROUP_LINK // ИЗМЕНЕНО
                 }]
               ];
             } else {
@@ -1529,14 +1532,19 @@ export default {
         }
 
         // ------------------------------------------
-        // ПОКУПКА ДОСТУПА
+        // ПОКУПКА ДОСТУПА (МЕНЮ 1)
         // ------------------------------------------
 
         if (cq.data === "buy_access") {
           await answerCallback(cq.id);
 
+          // ДОБАВЛЕНА ИНФОРМАЦИЯ О ТОМ, ЧТО ПОЛУЧИТ ЮЗЕР
           const buyText =
             `💳 <b>Выберите способ оплаты:</b>\n\n` +
+            `<b>Что вы получите после оплаты:</b>\n` +
+            `✅ Бессрочный доступ (навсегда)\n` +
+            `👥 Ссылка на нашу закрытую тиму\n` +
+            `🚀 Парсеры для поиска мамонтов\n\n` +
             `1. <b>${BASE_STARS_PRICE} ⭐ Stars</b> (перевод на аккаунт)\n` +
             `2. <b>${BASE_TON_PRICE} 💎 TON</b> (перевод на кошелек)\n` +
             `3. <b>250 ₽ RUB</b> (перевод на карту)\n` +
@@ -1847,7 +1855,7 @@ export default {
                   "Вам выдан доступ. Теперь вы можете создавать офферы.\n\n" +
                   "👋 <b>Добро пожаловать в нашу группу!</b>\n" +
                   "Там вы найдете новости, полезные советы и сможете общаться с другими пользователями:\n" +
-                  "👉 <a href=\"https://t.me/+24x_cIR6se01NWQy\">Вступить в группу</a>",
+                  `👉 <a href="${GROUP_LINK}">Вступить в группу</a>`, // ИЗМЕНЕНО
                 parse_mode: "HTML",
                 disable_web_page_preview: true,
                 reply_markup: {
@@ -1858,7 +1866,7 @@ export default {
                     }],
                     [{
                       text: "👥 Наша группа",
-                      url: "https://t.me/+24x_cIR6se01NWQy"
+                      url: GROUP_LINK // ИЗМЕНЕНО
                     }]
                   ]
                 }
@@ -1934,7 +1942,7 @@ export default {
               }],
               [{
                 text: "👥 Наша группа",
-                url: "https://t.me/+24x_cIR6se01NWQy"
+                url: GROUP_LINK // ИЗМЕНЕНО
               }]
             ];
 
