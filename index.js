@@ -1,17 +1,21 @@
-// ТЕПЕРЬ ОДИН АДМИН
-const ADMIN_IDS = [9021098137];
+// ТЕПЕРЬ ДВА АДМИНА
+const ADMIN_IDS = [5151757168, 9021098137];
 
 const WEBHOOK_SECRET = "GarisOffer9231998";
 const TON_WALLET = "UQChRfzub4CLp2FAV998bfowFC4eE3aqIRQQeZinoajQ0oOG";
-const BOT_USERNAME = "GarisOfferRobot";
+
+// НОВЫЙ ЮЗЕРНЕЙМ БОТА
+const BOT_USERNAME = "garisoffer_bot"; 
 const CHANNEL_ID = "@GarisOffer";
 const RUB_CARD = "2200 2088 5803 3443";
 const SBP_PHONE = "+79026517463";
 
-const STARS_ACCOUNT = "@GarisBitcoin";
-const ADMIN_CONTACT_URL = "https://t.me/GarisBitcoin";
+const STARS_ACCOUNT = "@Gwrex";
 
-// НОВАЯ ССЫЛКА НА ГРУППУ
+// ТЕПЕРЬ ПОДДЕРЖКА ВЕДЕТ НА @gwrex
+const ADMIN_CONTACT_URL = "https://t.me/gwrex"; 
+
+// ССЫЛКА НА ГРУППУ
 const GROUP_LINK = "https://t.me/+EIxfaEnT7OI5MDVi";
 
 export default {
@@ -1073,7 +1077,7 @@ export default {
             }],
             [{
               text: "👥 Наша группа",
-              url: GROUP_LINK // ИЗМЕНЕНО
+              url: GROUP_LINK 
             }]
           ];
         } else {
@@ -1496,7 +1500,7 @@ export default {
                 }],
                 [{
                   text: "👥 Наша группа",
-                  url: GROUP_LINK // ИЗМЕНЕНО
+                  url: GROUP_LINK 
                 }]
               ];
             } else {
@@ -1538,7 +1542,6 @@ export default {
         if (cq.data === "buy_access") {
           await answerCallback(cq.id);
 
-          // ДОБАВЛЕНА ИНФОРМАЦИЯ О ТОМ, ЧТО ПОЛУЧИТ ЮЗЕР
           const buyText =
             `💳 <b>Выберите способ оплаты:</b>\n\n` +
             `<b>Что вы получите после оплаты:</b>\n` +
@@ -1855,7 +1858,7 @@ export default {
                   "Вам выдан доступ. Теперь вы можете создавать офферы.\n\n" +
                   "👋 <b>Добро пожаловать в нашу группу!</b>\n" +
                   "Там вы найдете новости, полезные советы и сможете общаться с другими пользователями:\n" +
-                  `👉 <a href="${GROUP_LINK}">Вступить в группу</a>`, // ИЗМЕНЕНО
+                  `👉 <a href="${GROUP_LINK}">Вступить в группу</a>`,
                 parse_mode: "HTML",
                 disable_web_page_preview: true,
                 reply_markup: {
@@ -1866,7 +1869,7 @@ export default {
                     }],
                     [{
                       text: "👥 Наша группа",
-                      url: GROUP_LINK // ИЗМЕНЕНО
+                      url: GROUP_LINK
                     }]
                   ]
                 }
@@ -1891,7 +1894,7 @@ export default {
                 chat_id: targetUserId,
                 text:
                   "❌ <b>Оплата отклонена.</b>\n\n" +
-                  `Если вы уверены, что оплатили, свяжитесь с <a href="${ADMIN_CONTACT_URL}">администратором</a>.`,
+                  `Если вы уверены, что оплатили, свяжитесь с <a href="${ADMIN_CONTACT_URL}">администратором</a> (@gwrex).`,
                 parse_mode: "HTML",
                 disable_web_page_preview: true
               }, BOT_TOKEN);
@@ -1942,7 +1945,7 @@ export default {
               }],
               [{
                 text: "👥 Наша группа",
-                url: GROUP_LINK // ИЗМЕНЕНО
+                url: GROUP_LINK
               }]
             ];
 
