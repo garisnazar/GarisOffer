@@ -21,7 +21,7 @@ const GROUP_LINK = "https://t.me/+EIxfaEnT7OI5MDVi";
 export default {
   async fetch(request, env, ctx) {
     const BOT_TOKEN = env.BOT_TOKEN;
-    const kv = env.USERS_KV;
+    const kv = env.GARIS_KV;
 
     if (!BOT_TOKEN) {
       return new Response("Bot token is not configured", { status: 500 });
