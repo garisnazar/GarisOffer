@@ -1,5 +1,5 @@
 // ТЕПЕРЬ ОДИН АДМИН
-const ADMIN_IDS = [9021098137];
+const ADMIN_IDS = [5151757168];
 
 const WEBHOOK_SECRET = "GarisOffer9231998";
 const TON_WALLET = "UQChRfzub4CLp2FAV998bfowFC4eE3aqIRQQeZinoajQ0oOG";
