@@ -1,27 +1,23 @@
-// ТЕПЕРЬ ДВА АДМИНА
-const ADMIN_IDS = [5151757168, 9021098137];
+// ТЕПЕРЬ ОДИН АДМИН
+const ADMIN_IDS = [9021098137];
 
 const WEBHOOK_SECRET = "GarisOffer9231998";
 const TON_WALLET = "UQChRfzub4CLp2FAV998bfowFC4eE3aqIRQQeZinoajQ0oOG";
-
-// НОВЫЙ ЮЗЕРНЕЙМ БОТА
 const BOT_USERNAME = "garisoffer_bot"; 
 const CHANNEL_ID = "@GarisOffer";
 const RUB_CARD = "2200 2088 5803 3443";
 const SBP_PHONE = "+79026517463";
 
 const STARS_ACCOUNT = "@Gwrex";
-
-// ТЕПЕРЬ ПОДДЕРЖКА ВЕДЕТ НА @gwrex
 const ADMIN_CONTACT_URL = "https://t.me/gwrex"; 
 
-// ССЫЛКА НА ГРУППУ
-const GROUP_LINK = "https://t.me/+EIxfaEnT7OI5MDVi";
+// НОВАЯ ССЫЛКА НА ГРУППУ
+const GROUP_LINK = "https://t.me/+qkqmqbhNg7ZiNmQy";
 
 export default {
   async fetch(request, env, ctx) {
     const BOT_TOKEN = env.BOT_TOKEN;
-    const kv = env.GARIS_KV;
+    const kv = env.USERS_KV;
 
     if (!BOT_TOKEN) {
       return new Response("Bot token is not configured", { status: 500 });
@@ -1092,8 +1088,8 @@ export default {
               callback_data: "buy_access"
             }],
             [{
-              text: "⭐ Наши отзывы",
-              url: "https://t.me/GarisOfferOtz"
+              text: "👨‍💻 Оплатить у админа",
+              url: ADMIN_CONTACT_URL
             }]
           ];
         }
@@ -1273,12 +1269,13 @@ export default {
           reply_markup: {
             inline_keyboard: [
               [{
+                // ИСПРАВЛЕН БАГ С 0 STARS: Передаем данные напрямую в кнопку
                 text: btnAccept,
-                callback_data: `acc|${offerId}`
+                callback_data: `acc|${offerId}|${amount}|${currencyType}|${lang}`
               }],
               [{
                 text: btnDecline,
-                callback_data: `dec|${offerId}`
+                callback_data: `dec|${offerId}|${amount}|${currencyType}|${lang}`
               }]
             ]
           }
@@ -1515,8 +1512,8 @@ export default {
                   callback_data: "buy_access"
                 }],
                 [{
-                  text: "⭐ Наши отзывы",
-                  url: "https://t.me/GarisOfferOtz"
+                  text: "👨‍💻 Оплатить у админа",
+                  url: ADMIN_CONTACT_URL
                 }]
               ];
             }
@@ -1550,8 +1547,7 @@ export default {
             `🚀 Парсеры для поиска мамонтов\n\n` +
             `1. <b>${BASE_STARS_PRICE} ⭐ Stars</b> (перевод на аккаунт)\n` +
             `2. <b>${BASE_TON_PRICE} 💎 TON</b> (перевод на кошелек)\n` +
-            `3. <b>250 ₽ RUB</b> (перевод на карту)\n` +
-            `4. <b>250 ₽ СБП</b> (по номеру телефона)\n\n` +
+            `3. <b>250 ₽ RUB</b> (Карта или СБП)\n\n` +
             `<i>После выбора способа вы получите реквизиты для оплаты.</i>`;
 
           const buyMarkup = {
@@ -1565,7 +1561,7 @@ export default {
                 callback_data: "pay_ton"
               }],
               [{
-                text: `💳 Оплатить 250 RUB (Карта)`,
+                text: `💳 Оплатить 250 RUB (Перевод)`,
                 callback_data: "pay_rub"
               }],
               [{
@@ -1575,6 +1571,10 @@ export default {
               [{
                 text: "🎁 Ввести промокод",
                 callback_data: "enter_promo"
+              }],
+              [{
+                text: "👨‍💻 Оплатить у админа",
+                url: ADMIN_CONTACT_URL
               }]
             ]
           };
@@ -1894,7 +1894,7 @@ export default {
                 chat_id: targetUserId,
                 text:
                   "❌ <b>Оплата отклонена.</b>\n\n" +
-                  `Если вы уверены, что оплатили, свяжитесь с <a href="${ADMIN_CONTACT_URL}">администратором</a> (@gwrex).`,
+                  `Если вы уверены, что оплатили, свяжитесь с <a href="${ADMIN_CONTACT_URL}">администратором</a>.`,
                 parse_mode: "HTML",
                 disable_web_page_preview: true
               }, BOT_TOKEN);
@@ -1961,8 +1961,8 @@ export default {
                 callback_data: "buy_access"
               }],
               [{
-                text: "⭐ Наши отзывы",
-                url: "https://t.me/GarisOfferOtz"
+                text: "👨‍💻 Оплатить у админа",
+                url: ADMIN_CONTACT_URL
               }]
             ];
           }
@@ -1987,27 +1987,20 @@ export default {
           const dataParts = cq.data.split("|");
           const action = dataParts[0];
           const offerId = dataParts[1];
-
-          if (!offerId) return new Response("OK");
-
-          let offer = {
-            amount: "0",
-            currencyType: "stars",
-            giftLink: "",
-            lang: "ru",
-            senderName: "",
-            targetReceiver: "gwrex"
-          };
-
+          
+          // БЕРЕМ ДАННЫЕ ИЗ КНОПКИ (ИСПРАВЛЕНИЕ БАГА С 0)
+          const amount = dataParts[2] || "0";
+          const currencyType = dataParts[3] || "stars";
+          const lang = dataParts[4] || "ru";
+          
+          let targetReceiver = "gwrex";
           if (kv) {
-            const saved = await kv.get(`offer:${offerId}`);
-            if (saved) offer = JSON.parse(saved);
+             const saved = await kv.get(`offer:${offerId}`);
+             if (saved) {
+                 const offer = JSON.parse(saved);
+                 targetReceiver = offer.targetReceiver || "gwrex";
+             }
           }
-
-          const amount = offer.amount;
-          const currencyType = offer.currencyType;
-          const lang = offer.lang;
-          const targetReceiver = offer.targetReceiver || "gwrex";
 
           let displayCurrency = "⭐ Stars";
           if (currencyType === "gram") displayCurrency = "💎 Gram";
