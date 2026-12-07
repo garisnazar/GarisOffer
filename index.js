@@ -59,7 +59,9 @@ export default {
           buttons.push([{ text: "🔄 Проверить", callback_data: "check" }]);
 
         } else if (!access) {
-          text = `🔒 <b>У вас нету доступа к созданию офферов</b>\nЧтобы получить — напишите @gwrex`;
+          // Обновили текст и добавили кнопку связи с админом
+          text = `🔒 <b>У вас нету доступа к созданию офферов</b>\nЧтобы получить доступ, свяжитесь с администратором.`;
+          buttons.push([{ text: "✉️ Связаться с админом", url: "https://t.me/AnonGarisBot" }]);
           buttons.push([{ text: "👤 Профиль", callback_data: "profile" }]);
         } else {
           text = `✅ <b>У вас есть доступ к созданию офферов!</b>\nВыберите действие в меню ниже:`;
@@ -340,11 +342,9 @@ async function addUser(kv, target) {
   return { ok: true, id: target };
 }
 
-// ПОЧИНЕННАЯ ФУНКЦИЯ УДАЛЕНИЯ
 async function removeUser(kv, target) {
   if (!target) return { ok: false, error: "no target" };
   
-  // Очистка всех
   if (target.toLowerCase() === "all") {
     const keys = [];
     let cursor;
@@ -357,21 +357,13 @@ async function removeUser(kv, target) {
     return { ok: true, cleared: keys.length };
   }
   
-  // Если удаляем по юзернейму (@username)
   if (target.startsWith("@")) {
     const uname = target.slice(1).toLowerCase();
-    // 1. Находим ID этого юзера
     const id = await kv.get(`username_id:${uname}`);
-    // 2. Удаляем ключ юзернейма
     await kv.delete(`allowed_username:${uname}`);
-    // 3. Если нашли ID — удаляем и ключ ID (чтобы пропал из /stats)
     if (id) await kv.delete(`allowed_id:${id}`);
-  } 
-  // Если удаляем по ID (123456789)
-  else {
-    // 1. Удаляем ключ ID
+  } else {
     await kv.delete(`allowed_id:${target}`);
-    // 2. Находим юзернейм по ID и тоже удаляем, чтобы не было мусора
     const uname = await kv.get(`user:${target}`);
     if (uname && uname !== "no_username") {
       await kv.delete(`allowed_username:${uname.toLowerCase()}`);
