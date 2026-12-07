@@ -1,671 +1,438 @@
-const ADMIN_ID = 5151757168;
-const WEBHOOK_SECRET = "GarisOffer9231998";
-const BOT_USERNAME = "garisoffer_bot";
-
-export default {
-  async fetch(request, env, ctx) {
-    const BOT_TOKEN = env.BOT_TOKEN;
-    const kv = env.USERS_KV;
-
-    if (!BOT_TOKEN) {
-      return new Response("Bot token is not configured", { status: 500 });
-    }
-
-    if (request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== WEBHOOK_SECRET) {
-      return new Response("Forbidden", { status: 403 });
-    }
-
-    if (request.method !== "POST") {
-      return new Response("OK", { status: 200 });
-    }
-
-    try {
-      const update = await request.json();
-
-      const isAdmin = (userId) => userId === ADMIN_ID;
-
-      async function hasAccess(userId) {
-        if (isAdmin(userId)) return true;
-        if (!kv) return false;
-        return Boolean(await kv.get(`allowed_id:${userId}`));
-      }
-
-      async function answerCallback(callbackId, text = "", alert = false) {
-        try {
-          await callApi("answerCallbackQuery", {
-            callback_query_id: callbackId,
-            text,
-            show_alert: alert
-          }, BOT_TOKEN);
-        } catch (e) {}
-      }
-
-      async function showStartMenu(chatId, userId) {
-        if (await hasAccess(userId)) {
-          await callApi("sendMessage", {
-            chat_id: chatId,
-            text:
-              `✅ <b>У вас есть доступ к созданию офферов!</b>\n\n` +
-              `Напишите в любом чате:\n` +
-              `<code>@${BOT_USERNAME} [ссылка] [цена] [валюта]</code>\n\n` +
-              `<b>Пример:</b>\n` +
-              `<code>@${BOT_USERNAME} t.me/nft/PrettyPosy-5375 500 stars</code>`,
-            parse_mode: "HTML",
-            disable_web_page_preview: true,
-            reply_markup: {
-              inline_keyboard: [[
-                { text: "👤 Профиль", callback_data: "profile" }
-              ]]
-            }
-          }, BOT_TOKEN);
-          return;
-        }
-
-        await callApi("sendMessage", {
-          chat_id: chatId,
-          text:
-            "🔒 <b>У вас нету доступа</b>\nЧтобы получить — напишите @gwrex",
-          parse_mode: "HTML",
-          reply_markup: {
-            inline_keyboard: [[
-              { text: "👤 Профиль", callback_data: "profile" }
-            ]]
-          }
-        }, BOT_TOKEN);
-      }
-
-      // =====================
-      // /start
-      // =====================
-      if (update.message?.text?.startsWith("/start")) {
-        const userId = update.message.from.id;
-        const username = update.message.from.username || null;
-
-        if (kv) {
-          await kv.put(`user:${userId}`, username || "no_username");
-          if (username) {
-            await kv.put(`username_id:${username.toLowerCase()}`, userId.toString());
-          }
-        }
-
-        await showStartMenu(update.message.chat.id, userId);
-        return new Response("OK", { status: 200 });
-      }
-
-      // =====================
-      // Админ: /stats
-      // =====================
-      if (update.message?.text === "/stats") {
-        if (!isAdmin(update.message.from.id) || !kv) {
-          return new Response("OK");
-        }
-
-        const accessList = [];
-        let totalUsers = 0;
-        let totalOffers = 0;
-        let cursor;
-
-        do {
-          const list = await kv.list({ cursor });
-
-          for (const key of list.keys) {
-            if (key.name.startsWith("user:")) totalUsers++;
-            if (key.name.startsWith("offer:")) totalOffers++;
-            if (key.name.startsWith("allowed_id:")) {
-              const id = key.name.replace("allowed_id:", "");
-              const uname = (await kv.get(`user:${id}`)) || "нет в базе";
-              accessList.push(`@${uname} (${id})`);
-            }
-          }
-
-          cursor = list.cursor;
-        } while (cursor);
-
-        let text =
-          `📊 <b>Статистика</b>\n\n` +
-          `👥 Всего пользователей: ${totalUsers}\n` +
-          `👤 С доступом: ${accessList.length}\n` +
-          `📦 Офферов: ${totalOffers}`;
-
-        if (accessList.length) {
-          text += `\n\n📋 <b>С доступом:</b>\n${accessList.join("\n")}`;
-        }
-
-        await callApi("sendMessage", {
-          chat_id: update.message.chat.id,
-          text,
-          parse_mode: "HTML"
-        }, BOT_TOKEN);
-
-        return new Response("OK", { status: 200 });
-      }
-
-      // =====================
-      // Админ: /add id | @username
-      // =====================
-      if (update.message?.text?.startsWith("/add ")) {
-        if (!isAdmin(update.message.from.id) || !kv) {
-          return new Response("OK");
-        }
-
-        const target = update.message.text.split(/\s+/)[1];
-
-        if (target.startsWith("@")) {
-          const uname = target.slice(1).toLowerCase();
-          const id = await kv.get(`username_id:${uname}`);
-
-          if (!id) {
-            await callApi("sendMessage", {
-              chat_id: update.message.chat.id,
-              text: "⚠️ Пользователь не найден. Пусть сначала нажмёт /start."
-            }, BOT_TOKEN);
-            return new Response("OK");
-          }
-
-          await kv.put(`allowed_id:${id}`, "true");
-          await kv.put(`allowed_username:${uname}`, "true");
-        } else {
-          await kv.put(`allowed_id:${target}`, "true");
-        }
-
-        await callApi("sendMessage", {
-          chat_id: update.message.chat.id,
-          text: "✅ Доступ выдан."
-        }, BOT_TOKEN);
-
-        return new Response("OK", { status: 200 });
-      }
-
-      // =====================
-      // Админ: /remove id | @username | all
-      // =====================
-      if (update.message?.text?.startsWith("/remove")) {
-        if (!isAdmin(update.message.from.id) || !kv) {
-          return new Response("OK");
-        }
-
-        const chatId = update.message.chat.id;
-        const target = update.message.text.split(/\s+/)[1];
-
-        if (!target) {
-          await callApi("sendMessage", {
-            chat_id: chatId,
-            text: "Формат: /remove <id|@username|all>"
-          }, BOT_TOKEN);
-          return new Response("OK");
-        }
-
-        if (target.toLowerCase() === "all") {
-          const keys = [];
-          let cursor;
-
-          do {
-            const list = await kv.list({ cursor });
-            for (const key of list.keys) {
-              if (key.name.startsWith("allowed_")) keys.push(key.name);
-            }
-            cursor = list.cursor;
-          } while (cursor);
-
-          for (const key of keys) {
-            await kv.delete(key);
-          }
-
-          await callApi("sendMessage", {
-            chat_id: chatId,
-            text: "🗑 Список доступа полностью очищен."
-          }, BOT_TOKEN);
-
-          return new Response("OK", { status: 200 });
-        }
-
-        if (target.startsWith("@")) {
-          await kv.delete(`allowed_username:${target.slice(1).toLowerCase()}`);
-        } else {
-          await kv.delete(`allowed_id:${target}`);
-        }
-
-        await callApi("sendMessage", {
-          chat_id: chatId,
-          text: "🗑 Доступ удалён."
-        }, BOT_TOKEN);
-
-        return new Response("OK", { status: 200 });
-      }
-
-      // =====================
-      // Админ: /ads текст рассылки
-      // =====================
-      if (update.message?.text?.startsWith("/ads ")) {
-        if (!isAdmin(update.message.from.id) || !kv) {
-          return new Response("OK");
-        }
-
-        const text = update.message.text.replace(/^\/ads\s+/, "");
-        const users = [];
-        let cursor;
-
-        do {
-          const list = await kv.list({ cursor, prefix: "user:" });
-          for (const key of list.keys) {
-            users.push(key.name.replace("user:", ""));
-          }
-          cursor = list.cursor;
-        } while (cursor);
-
-        let delivered = 0;
-        let failed = 0;
-
-        for (const userId of users) {
-          try {
-            await callApi("sendMessage", {
-              chat_id: userId,
-              text,
-              parse_mode: "HTML"
-            }, BOT_TOKEN);
-            delivered++;
-          } catch (e) {
-            failed++;
-          }
-        }
-
-        await callApi("sendMessage", {
-          chat_id: update.message.chat.id,
-          text: `✅ Рассылка завершена.\n\n📨 Доставлено: ${delivered}\n❌ Ошибок: ${failed}`
-        }, BOT_TOKEN);
-
-        return new Response("OK", { status: 200 });
-      }
-
-      // =====================
-      // Кнопка «Профиль»
-      // =====================
-      if (update.callback_query?.data === "profile") {
-        const cq = update.callback_query;
-        const userId = cq.from.id;
-        const username = cq.from.username || "отсутствует";
-        const access = (await hasAccess(userId)) ? "✅ есть" : "❌ нет";
-
-        await answerCallback(cq.id);
-
-        await callApi("sendMessage", {
-          chat_id: cq.message.chat.id,
-          text:
-            `👤 <b>Профиль</b>\n\n` +
-            `🆔 ID: <code>${userId}</code>\n` +
-            `🔗 Username: @${username}\n` +
-            `🔑 Доступ: ${access}`,
-          parse_mode: "HTML",
-          reply_markup: {
-            inline_keyboard: [[
-              { text: "⬅️ Назад", callback_data: "back" }
-            ]]
-          }
-        }, BOT_TOKEN);
-
-        return new Response("OK", { status: 200 });
-      }
-
-      // =====================
-      // Кнопка «Назад»
-      // =====================
-      if (update.callback_query?.data === "back") {
-        const cq = update.callback_query;
-        await answerCallback(cq.id);
-        await showStartMenu(cq.message.chat.id, cq.from.id);
-        return new Response("OK", { status: 200 });
-      }
-
-      // =====================
-      // INLINE-ОФФЕРЫ
-      // =====================
-      if (update.inline_query) {
-        const iq = update.inline_query;
-        const userId = iq.from.id;
-        const username = iq.from.username || "";
-
-        // Без доступа офферы писать нельзя
-        const access = await hasAccess(userId, username);
-        if (!access) return new Response("OK");
-
-        let textQuery = iq.query
-          .replace(/[\u00A0\u200B\u202F]/g, " ")
-          .replace(/https?:\/\//gi, "")
-          .trim()
-          .toLowerCase();
-
-        let lang = "ru";
-
-        if (/\b(en|eng)\b/.test(textQuery)) {
-          lang = "en";
-          textQuery = textQuery.replace(/\b(en|eng)\b/g, "").trim();
-        } else if (/\bcn\b/.test(textQuery)) {
-          lang = "cn";
-          textQuery = textQuery.replace(/\bcn\b/g, "").trim();
-        } else if (/\bar\b/.test(textQuery)) {
-          lang = "ar";
-          textQuery = textQuery.replace(/\bar\b/g, "").trim();
-        } else if (/\bru\b/.test(textQuery)) {
-          lang = "ru";
-          textQuery = textQuery.replace(/\bru\b/g, "").trim();
-        }
-
-        const allNums = textQuery.match(/\d+/g);
-        const amount = allNums
-          ? allNums[allNums.length - 1]
-          : "0";
-
-        const giftMatch = textQuery.match(
-          /(?:https?:\/\/)?(?:t\.me\/nft\/)?[A-Za-z0-9_-]+/i
-        );
-
-        let giftLink = "";
-
-        if (giftMatch) {
-          const rawGift = giftMatch[0].replace(
-            /^https?:\/\//,
-            ""
-          );
-
-          giftLink = rawGift.startsWith("t.me")
-            ? "https://" + rawGift
-            : "https://t.me/nft/" + rawGift;
-        }
-
-        let currencyType = "stars";
-        let currencyDisplay = "⭐ Stars";
-
-        if (
-          textQuery.includes("gram") ||
-          textQuery.includes("ton")
-        ) {
-          currencyType = "gram";
-          currencyDisplay = "💎 Gram";
-        } else if (
-          textQuery.includes("rub") ||
-          textQuery.includes("руб")
-        ) {
-          currencyType = "rub";
-          currencyDisplay = "₽ Rub";
-        }
-
-        let senderName = iq.from.first_name || "";
-
-        if (iq.from.last_name) {
-          senderName += " " + iq.from.last_name;
-        }
-
-        if (!senderName) {
-          senderName = iq.from.username
-            ? "@" + iq.from.username
-            : "Игрок";
-        }
-
-        const targetReceiver = iq.from.username || "gwrex";
-
-        let text = "";
-        let btnAccept = "Принять";
-        let btnDecline = "Отклонить";
-        let titleText = "";
-
-        if (lang === "en") {
-          text =
-            `<b>Gift Offer</b>\n\n` +
-            `You are offered <b>${amount} ${currencyDisplay}</b>\n` +
-            `${giftLink}`;
-          btnAccept = "Accept";
-          btnDecline = "Decline";
-          titleText = `Offer: ${amount} ${currencyDisplay}`;
-        } else if (lang === "cn") {
-          text =
-            `<b>礼物报价</b>\n\n` +
-            `有人为您提供 <b>${amount} ${currencyDisplay}</b>\n` +
-            `${giftLink}`;
-          btnAccept = "接受";
-          btnDecline = "拒绝";
-          titleText = `报价: ${amount} ${currencyDisplay}`;
-        } else if (lang === "ar") {
-          text =
-            `<b>عرض هدية</b>\n\n` +
-            `تم تقديم لك <b>${amount} ${currencyDisplay}</b>\n` +
-            `${giftLink}`;
-          btnAccept = "قبول";
-          btnDecline = "رفض";
-          titleText = `عرض: ${amount} ${currencyDisplay}`;
-        } else {
-          text =
-            `<b>Оффер на подарок</b>\n\n` +
-            `Вам предлагают <b>${amount} ${currencyDisplay}</b>\n` +
-            `${giftLink}`;
-          titleText = `Оффер: ${amount} ${currencyDisplay}`;
-        }
-
-        const offerId = Math.random()
-          .toString(36)
-          .substring(2, 10);
-
-        if (kv) {
-          await kv.put(
-            `offer:${offerId}`,
-            JSON.stringify({
-              amount,
-              currencyType,
-              giftLink,
-              lang,
-              senderName,
-              targetReceiver
-            }),
-            { expirationTtl: 86400 }
-          );
-        }
-
-        const results = [{
-          type: "article",
-          id: "1",
-          title: titleText,
-          description: `${amount} ${currencyDisplay}`,
-          input_message_content: {
-            message_text: text,
-            parse_mode: "HTML"
-          },
-          reply_markup: {
-            inline_keyboard: [
-              [{
-                text: btnAccept,
-                callback_data: `acc|${offerId}|${amount}|${currencyType}|${lang}`
-              }],
-              [{
-                text: btnDecline,
-                callback_data: `dec|${offerId}|${amount}|${currencyType}|${lang}`
-              }]
-            ]
-          }
-        }];
-
-        await callApi("answerInlineQuery", {
-          inline_query_id: iq.id,
-          results,
-          cache_time: 0
-        }, BOT_TOKEN);
-
-        return new Response("OK", { status: 200 });
-      }
-
-      // =====================
-      // INLINE-КНОПКИ: ПРИНЯТЬ / ОТКЛОНИТЬ
-      // =====================
-      if (update.callback_query?.data?.startsWith("acc|") ||
-          update.callback_query?.data?.startsWith("dec|")) {
-
-        const cq = update.callback_query;
-        const dataParts = cq.data.split("|");
-        const action = dataParts[0];
-        const offerId = dataParts[1];
-
-        // Данные берём из кнопки (защита от потери KV)
-        const amount = dataParts[2] || "0";
-        const currencyType = dataParts[3] || "stars";
-        const lang = dataParts[4] || "ru";
-
-        let targetReceiver = "gwrex";
-        if (kv) {
-          const saved = await kv.get(`offer:${offerId}`);
-          if (saved) {
-            const offer = JSON.parse(saved);
-            targetReceiver = offer.targetReceiver || "gwrex";
-          }
-        }
-
-        let displayCurrency = "⭐ Stars";
-        if (currencyType === "gram") displayCurrency = "💎 Gram";
-        if (currencyType === "rub") displayCurrency = "₽ Rub";
-
-        let newText = "";
-        let newMarkup = { inline_keyboard: [] };
-
-        if (action === "acc") {
-          if (lang === "en") {
-            await answerCallback(cq.id, "Offer accepted ✅", true);
-          } else if (lang === "cn") {
-            await answerCallback(cq.id, "已接受报价 ✅", true);
-          } else if (lang === "ar") {
-            await answerCallback(cq.id, "تم قبول العرض ✅", true);
-          } else {
-            await answerCallback(cq.id, "Оффер принят ✅", true);
-          }
-
-          const finalUrl = "https://t.me/" + targetReceiver;
-
-          if (lang === "en") {
-            newText =
-              `✅ <b>Accepted</b>\n\n` +
-              `To receive <b>${amount} ${displayCurrency}</b>, send the gift to the seller.`;
-            newMarkup = {
-              inline_keyboard: [[{
-                text: "Send Gift",
-                url: finalUrl
-              }]]
-            };
-          } else if (lang === "cn") {
-            newText =
-              `✅ <b>已接受</b>\n\n` +
-              `要获得 <b>${amount} ${displayCurrency}</b>，请将礼物发送给卖家。`;
-            newMarkup = {
-              inline_keyboard: [[{
-                text: "发送礼物",
-                url: finalUrl
-              }]]
-            };
-          } else if (lang === "ar") {
-            newText =
-              `✅ <b>مقبول</b>\n\n` +
-              `لتلقي <b>${amount} ${displayCurrency}</b>，请将礼物发送给卖家。`;
-            newMarkup = {
-              inline_keyboard: [[{
-                text: "إرسال الهدية",
-                url: finalUrl
-              }]]
-            };
-          } else {
-            newText =
-              `✅ <b>Принято</b>\n\n` +
-              `Чтобы получить <b>${amount} ${displayCurrency}</b>, передайте подарок продавцу.`;
-            newMarkup = {
-              inline_keyboard: [[{
-                text: "Передать подарок",
-                url: finalUrl
-              }]]
-            };
-          }
-
-        } else {
-          if (lang === "en") {
-            await answerCallback(cq.id, "Offer declined ❌", true);
-          } else if (lang === "cn") {
-            await answerCallback(cq.id, "已拒绝报价 ❌", true);
-          } else if (lang === "ar") {
-            await answerCallback(cq.id, "تم رفض العرض ❌", true);
-          } else {
-            await answerCallback(cq.id, "Оффер отклонен ❌", true);
-          }
-
-          if (lang === "en") {
-            newText = "❌ <b>Declined</b>";
-          } else if (lang === "cn") {
-            newText = "❌ <b>已拒绝</b>";
-          } else if (lang === "ar") {
-            newText = "❌ <b>مرفوض</b>";
-          } else {
-            newText = "❌ <b>Отклонено</b>";
-          }
-        }
-
-        if (cq.inline_message_id) {
-          try {
-            await callApi("editMessageText", {
-              inline_message_id: cq.inline_message_id,
-              text: newText,
-              parse_mode: "HTML",
-              reply_markup: newMarkup,
-              disable_web_page_preview: true
-            }, BOT_TOKEN);
-          } catch (err) {
-            console.error("Ошибка изменения inline-оффера:", err.message);
-          }
-
-        } else if (cq.message) {
-          const chatId = cq.message.chat.id;
-          const messageId = cq.message.message_id;
-
-          try {
-            await callApi("sendMessage", {
-              chat_id: chatId,
-              text: newText,
-              parse_mode: "HTML",
-              reply_markup: newMarkup,
-              disable_web_page_preview: true
-            }, BOT_TOKEN);
-
-            try {
-              await callApi("deleteMessage", {
-                chat_id: chatId,
-                message_id: messageId
-              }, BOT_TOKEN);
-            } catch (e) {}
-
-          } catch (err) {
-            console.error("Ошибка обработки оффера:", err.message);
-          }
-        }
-
-        return new Response("OK", { status: 200 });
-      }
-
-      return new Response("OK", { status: 200 });
-
-    } catch (error) {
-      console.error("КРИТИЧЕСКАЯ ОШИБКА:", error.message);
-      return new Response("Error: " + error.message, { status: 500 });
-    }
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>GarisOffer</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  :root{
+    --bg:var(--tg-theme-bg-color,#17212b);
+    --card:var(--tg-theme-secondary-bg-color,#232e3c);
+    --text:var(--tg-theme-text-color,#fff);
+    --hint:var(--tg-theme-hint-color,#7d8b99);
+    --btn:var(--tg-theme-button-color,#2aabee);
+    --btn-txt:var(--tg-theme-button-text-color,#fff);
+    --accent:#4fae4e;
   }
-};
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    background:var(--bg);color:var(--text);min-height:100vh;
+    padding:16px 16px 100px;font-size:15px;
+    transition:background .2s,color .2s;
+  }
+  .header{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+  .logo{
+    width:48px;height:48px;border-radius:14px;
+    background:linear-gradient(135deg,#2aabee,#229ed9);
+    display:flex;align-items:center;justify-content:center;font-size:24px;
+    box-shadow:0 4px 16px rgba(42,171,238,.4);
+  }
+  .header h1{font-size:20px;font-weight:700;letter-spacing:.3px}
+  .header p{font-size:12px;color:var(--hint);margin-top:2px}
+  .card{
+    background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px;
+    animation:fadeUp .25s ease both;
+  }
+  @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+  .card-title{font-size:13px;color:var(--hint);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;font-weight:600}
+  .menu-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tile{
+    background:var(--card);border-radius:16px;padding:18px 12px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;cursor:pointer;transition:transform .1s,background .15s;
+    border:1px solid transparent;
+  }
+  .tile:active{transform:scale(.96);background:var(--bg)}
+  .tile .icon{font-size:28px;margin-bottom:8px}
+  .tile .title{font-size:13px;font-weight:600}
+  .tile .sub{font-size:11px;color:var(--hint);margin-top:2px}
+  .row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+  .row:last-child{border-bottom:none}
+  .row .k{color:var(--hint);font-size:13px}
+  .row .v{font-weight:600;font-size:13px;font-family:monospace}
+  .ok{color:var(--accent)}
+  .bad{color:#e05252}
+  .btn{
+    width:100%;padding:14px;border-radius:12px;border:none;
+    background:var(--btn);color:var(--btn-txt);
+    font-size:15px;font-weight:600;cursor:pointer;margin-top:8px;
+    transition:opacity .15s,transform .1s;
+  }
+  .btn:active{transform:scale(.98);opacity:.85}
+  .btn:disabled{opacity:.5;pointer-events:none}
+  .btn.ghost{background:transparent;border:1px solid var(--hint);color:var(--text)}
+  .btn.danger{background:#e05252}
+  input,textarea,select{
+    width:100%;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.1);
+    background:var(--bg);color:var(--text);font-size:14px;font-family:inherit;
+    margin-top:6px;outline:none;transition:border .15s;
+  }
+  input:focus,textarea:focus,select:focus{border-color:var(--btn)}
+  label{font-size:12px;color:var(--hint);font-weight:500;display:block;margin-top:12px}
+  .row-flex{display:flex;gap:8px;align-items:center}
+  .back-btn{
+    display:inline-flex;align-items:center;gap:6px;
+    background:transparent;border:none;color:var(--btn);
+    font-size:14px;font-weight:600;padding:8px 0;cursor:pointer;margin-bottom:8px;
+  }
+  .toast{
+    position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);
+    background:var(--card);color:var(--text);padding:12px 20px;border-radius:12px;
+    font-size:14px;opacity:0;transition:opacity .25s,transform .25s;
+    box-shadow:0 8px 32px rgba(0,0,0,.4);max-width:90%;text-align:center;z-index:100;
+    pointer-events:none;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .toast.ok{border-left:3px solid var(--accent)}
+  .toast.err{border-left:3px solid #e05252}
+  .spinner{
+    width:32px;height:32px;border:3px solid rgba(255,255,255,.15);
+    border-top-color:var(--btn);border-radius:50%;
+    animation:spin .8s linear infinite;margin:60px auto;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .empty{text-align:center;padding:40px 20px;color:var(--hint);font-size:14px}
+  .copy-box{
+    background:var(--bg);border-radius:10px;padding:12px;
+    font-family:monospace;font-size:12px;word-break:break-all;
+    color:var(--hint);margin-top:10px;user-select:all;
+  }
+  .langs{display:flex;gap:6px;margin-top:6px}
+  .langs button{
+    flex:1;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.1);
+    background:transparent;color:var(--text);font-size:13px;cursor:pointer;
+    transition:all .15s;font-family:inherit;
+  }
+  .langs button.active{background:var(--btn);border-color:var(--btn);color:var(--btn-txt)}
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="logo">🎁</div>
+  <div>
+    <h1>GarisOffer</h1>
+    <p id="hdr-user">Загрузка…</p>
+  </div>
+</div>
+<main id="app"><div class="spinner"></div></main>
+<div id="toast" class="toast"></div>
 
-async function callApi(method, body, token) {
-  const url = `https://api.telegram.org/bot${token}/${method}`;
+<script>
+// ============ КОНФИГ ============
+const API_URL = "https://YOUR-WORKER.workers.dev"; // ← ЗАМЕНИ
+// ================================
 
+const tg = window.Telegram.WebApp;
+tg.ready(); tg.expand();
+tg.setHeaderColor?.("secondary_bg_color");
+tg.setBackgroundColor?.("bg_color");
+
+let USER = null;
+let STATE = { screen: "main" };
+
+const $app = document.getElementById("app");
+const $hdr = document.getElementById("hdr-user");
+const $toast = document.getElementById("toast");
+
+function toast(msg, type = "ok") {
+  $toast.textContent = msg;
+  $toast.className = "toast show " + type;
+  clearTimeout($toast._t);
+  $toast._t = setTimeout(() => ($toast.className = "toast " + type), 2500);
+}
+
+async function api(path, payload = {}) {
+  const res = await fetch(API_URL + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ initData: tg.initData, ...payload }),
+  });
+  const data = await res.json().catch(() => ({ ok: false, error: "network" }));
+  if (!data.ok) throw new Error(data.error || "Ошибка");
+  return data;
+}
+
+function backBtn(to = "main", label = "← Назад") {
+  return `<button class="back-btn" onclick="navigate('${to}')">${label}</button>`;
+}
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function navigate(screen) {
+  STATE.screen = screen;
+  render();
+}
+
+// ======================= SCREENS =======================
+async function init() {
   try {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
-    });
-
-    const data = await response.json();
-    if (!data.ok) throw new Error(data.description);
-
-    return data;
+    const data = await api("/api/auth");
+    USER = data;
+    $hdr.textContent = `${data.user.first_name || ""} @${data.user.username || "—"}`.trim();
+    render();
   } catch (e) {
-    console.error(`Ошибка API [${method}]:`, e.message);
-    throw e;
+    $app.innerHTML = `<div class="empty">⚠️ Не удалось авторизоваться<br><small>${esc(e.message)}</small></div>`;
   }
 }
+
+async function render() {
+  const s = STATE.screen;
+  if (s === "main") return renderMain();
+  if (s === "profile") return renderProfile();
+  if (s === "offer") return renderOffer();
+  if (s === "stats") return renderStats();
+  if (s === "users") return renderUsers();
+  if (s === "ads") return renderAds();
+}
+
+function renderMain() {
+  if (!USER.hasAccess) {
+    $app.innerHTML = `
+      <div class="card">
+        <div class="card-title">Доступ закрыт</div>
+        <p style="font-size:14px;line-height:1.5">🔒 У вас нет доступа к созданию офферов.<br>
+        Чтобы получить — напишите <b>@gwrex</b>.</p>
+      </div>
+      <div class="menu-grid">
+        <div class="tile" onclick="navigate('profile')">
+          <div class="icon">👤</div><div class="title">Профиль</div>
+        </div>
+      </div>`;
+    return;
+  }
+
+  const adminTiles = USER.isAdmin ? `
+    <div class="card" style="margin-top:16px">
+      <div class="card-title">Админ</div>
+      <div class="menu-grid">
+        <div class="tile" onclick="navigate('stats')">
+          <div class="icon">📊</div><div class="title">Статистика</div>
+        </div>
+        <div class="tile" onclick="navigate('users')">
+          <div class="icon">🔑</div><div class="title">Доступ</div>
+        </div>
+        <div class="tile" onclick="navigate('ads')" style="grid-column:span 2">
+          <div class="icon">📢</div><div class="title">Рассылка</div>
+        </div>
+      </div>
+    </div>` : "";
+
+  $app.innerHTML = `
+    <div class="card">
+      <div class="card-title">Добро пожаловать 👋</div>
+      <p style="font-size:14px;line-height:1.5">Создавайте офферы в удобном интерфейсе<br>или отправляйте в чате: <code>@garisoffer_bot …</code></p>
+    </div>
+    <div class="menu-grid">
+      <div class="tile" onclick="navigate('offer')" style="grid-column:span 2;background:linear-gradient(135deg,#2aabee,#229ed9)">
+        <div class="icon">✨</div>
+        <div class="title" style="font-size:15px">Создать оффер</div>
+        <div class="sub" style="color:rgba(255,255,255,.8)">Быстро и удобно</div>
+      </div>
+      <div class="tile" onclick="navigate('profile')">
+        <div class="icon">👤</div><div class="title">Профиль</div>
+      </div>
+      <div class="tile" onclick="tg.close()">
+        <div class="icon">✖️</div><div class="title">Закрыть</div>
+      </div>
+    </div>
+    ${adminTiles}`;
+}
+
+function renderProfile() {
+  const u = USER.user;
+  $app.innerHTML = `
+    ${backBtn()}
+    <div class="card">
+      <div class="card-title">Профиль</div>
+      <div class="row"><span class="k">ID</span><span class="v">${u.id}</span></div>
+      <div class="row"><span class="k">Имя</span><span class="v">${esc([u.first_name, u.last_name].filter(Boolean).join(" ")) || "—"}</span></div>
+      <div class="row"><span class="k">Username</span><span class="v">${u.username ? "@" + esc(u.username) : "—"}</span></div>
+      <div class="row"><span class="k">Доступ</span><span class="v ${USER.hasAccess ? "ok" : "bad"}">${USER.hasAccess ? "✅ есть" : "❌ нет"}</span></div>
+      <div class="row"><span class="k">Админ</span><span class="v ${USER.isAdmin ? "ok" : ""}">${USER.isAdmin ? "✅ да" : "—"}</span></div>
+    </div>`;
+}
+
+// ---------------- СОЗДАНИЕ ОФФЕРА ----------------
+function renderOffer() {
+  $app.innerHTML = `
+    ${backBtn()}
+    <div class="card">
+      <div class="card-title">Новый оффер</div>
+
+      <label>Ссылка на подарок или NFT</label>
+      <input id="f-gift" placeholder="t.me/nft/PrettyPosy-5375 или PrettyPosy-5375">
+
+      <label>Сумма</label>
+      <input id="f-amount" type="number" inputmode="numeric" placeholder="500">
+
+      <label>Валюта</label>
+      <select id="f-currency">
+        <option value="stars">⭐ Stars</option>
+        <option value="gram">💎 Gram</option>
+        <option value="rub">₽ Rub</option>
+      </select>
+
+      <label>Язык сообщения</label>
+      <div class="langs" id="f-lang">
+        <button data-l="ru" class="active">RU</button>
+        <button data-l="en">EN</button>
+        <button data-l="cn">CN</button>
+        <button data-l="ar">AR</button>
+      </div>
+
+      <label>Получатель @username (необязательно)</label>
+      <input id="f-recipient" placeholder="Оставьте пустым — получите ссылку">
+
+      <button class="btn" id="f-submit" onclick="submitOffer()">Создать оффер</button>
+    </div>
+    <div id="offer-result"></div>`;
+
+  document.querySelectorAll("#f-lang button").forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll("#f-lang button").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+    };
+  });
+}
+
+async function submitOffer() {
+  const gift = document.getElementById("f-gift").value.trim();
+  const amount = document.getElementById("f-amount").value.trim();
+  const currency = document.getElementById("f-currency").value;
+  const lang = document.querySelector("#f-lang button.active").dataset.l;
+  const recipient = document.getElementById("f-recipient").value.trim();
+
+  if (!gift || !amount) return toast("Заполните ссылку и сумму", "err");
+
+  const btn = document.getElementById("f-submit");
+  btn.disabled = true; btn.textContent = "Создаём…";
+
+  try {
+    const r = await api("/api/offer", { giftLink: gift, amount, currency, lang, recipient });
+    const res = document.getElementById("offer-result");
+
+    if (r.sent) {
+      res.innerHTML = `<div class="card"><div class="card-title">Отправлено ✅</div>
+        <p>Оффер доставлен получателю <b>@${esc(r.recipient)}</b>.</p></div>`;
+      toast("Оффер отправлен ✅");
+    } else {
+      res.innerHTML = `<div class="card">
+        <div class="card-title">Готово ✅</div>
+        <p style="font-size:14px;margin-bottom:8px">Отправьте ссылку получателю:</p>
+        <div class="copy-box" onclick="copyLink('${r.deepLink}')">${r.deepLink}</div>
+        <button class="btn" onclick="copyLink('${r.deepLink}')">📋 Скопировать ссылку</button>
+        <button class="btn ghost" onclick="shareLink('${r.deepLink}')">📤 Поделиться</button>
+      </div>`;
+      toast("Ссылка сгенерирована ✅");
+    }
+  } catch (e) {
+    toast(e.message, "err");
+  } finally {
+    btn.disabled = false; btn.textContent = "Создать оффер";
+  }
+}
+
+function copyLink(txt) {
+  navigator.clipboard?.writeText(txt).then(
+    () => toast("Скопировано ✅"),
+    () => toast("Не удалось скопировать", "err")
+  );
+}
+function shareLink(txt) {
+  tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(txt)}`);
+}
+
+// ---------------- СТАТИСТИКА ----------------
+async function renderStats() {
+  $app.innerHTML = `${backBtn()}<div class="spinner"></div>`;
+  try {
+    const d = await api("/api/stats");
+    $app.innerHTML = `
+      ${backBtn()}
+      <div class="card">
+        <div class="card-title">📊 Статистика</div>
+        <div class="row"><span class="k">Пользователей</span><span class="v">${d.totalUsers}</span></div>
+        <div class="row"><span class="k">С доступом</span><span class="v">${d.accessList.length}</span></div>
+        <div class="row"><span class="k">Офферов</span><span class="v">${d.totalOffers}</span></div>
+      </div>
+      ${d.accessList.length ? `
+      <div class="card">
+        <div class="card-title">📋 С доступом</div>
+        ${d.accessList.map(l => `<div class="row"><span class="v" style="font-family:monospace;font-size:12px">${esc(l)}</span></div>`).join("")}
+      </div>` : ""}`;
+  } catch (e) {
+    $app.innerHTML = `${backBtn()}<div class="empty">${esc(e.message)}</div>`;
+  }
+}
+
+// ---------------- ДОСТУП ----------------
+function renderUsers() {
+  $app.innerHTML = `
+    ${backBtn()}
+    <div class="card">
+      <div class="card-title">Выдать доступ</div>
+      <input id="u-add" placeholder="@username или 123456789">
+      <button class="btn" onclick="doAdd()">✅ Выдать</button>
+    </div>
+    <div class="card">
+      <div class="card-title">Удалить доступ</div>
+      <input id="u-rm" placeholder="@username или 123456789">
+      <button class="btn danger" onclick="doRemove(false)">🗑 Удалить</button>
+      <button class="btn ghost" onclick="doRemove(true)">🗑 Очистить всё</button>
+    </div>`;
+}
+
+async function doAdd() {
+  const t = document.getElementById("u-add").value.trim();
+  if (!t) return toast("Введите получателя", "err");
+  try {
+    await api("/api/add", { target: t });
+    toast("Доступ выдан ✅");
+    document.getElementById("u-add").value = "";
+  } catch (e) { toast(e.message, "err"); }
+}
+
+async function doRemove(all) {
+  const t = all ? "all" : document.getElementById("u-rm").value.trim();
+  if (!t) return toast("Введите получателя", "err");
+  if (all && !confirm("Точно удалить доступ у всех?")) return;
+  try {
+    await api("/api/remove", { target: t });
+    toast("Удалено 🗑");
+    if (!all) document.getElementById("u-rm").value = "";
+  } catch (e) { toast(e.message, "err"); }
+}
+
+// ---------------- РАССЫЛКА ----------------
+function renderAds() {
+  $app.innerHTML = `
+    ${backBtn()}
+    <div class="card">
+      <div class="card-title">📢 Рассылка</div>
+      <textarea id="ads-text" rows="6" placeholder="Текст (HTML разрешён)"></textarea>
+      <button class="btn" id="ads-btn" onclick="doAds()">Отправить всем</button>
+    </div>`;
+}
+
+async function doAds() {
+  const text = document.getElementById("ads-text").value.trim();
+  if (!text) return toast("Введите текст", "err");
+  if (!confirm("Отправить рассылку всем пользователям?")) return;
+  const b = document.getElementById("ads-btn");
+  b.disabled = true; b.textContent = "Отправляем…";
+  try {
+    const r = await api("/api/broadcast", { text });
+    toast(`✅ Доставлено: ${r.delivered}, ошибок: ${r.failed}`);
+    document.getElementById("ads-text").value = "";
+  } catch (e) { toast(e.message, "err"); }
+  finally { b.disabled = false; b.textContent = "Отправить всем"; }
+}
+
+init();
+</script>
+</body>
+</html>
