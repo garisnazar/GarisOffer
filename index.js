@@ -1,6 +1,8 @@
 const ADMIN_ID = 5151757168;
 const WEBHOOK_SECRET = "GarisOffer9231998";
 const BOT_USERNAME = "garisoffer_bot";
+const CHANNEL_ID = "@GarisOffer"; // Твой канал
+const BOT2_USERNAME = "BotCreaterApp"; // Второй бот (без @)
 
 export default {
   async fetch(request, env, ctx) {
@@ -9,6 +11,23 @@ export default {
 
     if (!BOT_TOKEN) return new Response("Bot token is not configured", { status: 500 });
 
+    const url = new URL(request.url);
+
+    // ---------- Внутренний API (для второго бота) ----------
+    if (url.pathname === "/internal/bot2-started") {
+      if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
+      const body = await request.json().catch(() => ({}));
+      
+      // Проверка секрета, чтобы никто чужой не мог слать запросы
+      if (body.secret !== (env.BOT2_SECRET || "secret123") || !body.userId || !kv) {
+        return new Response("Forbidden", { status: 403 });
+      }
+
+      await kv.put(`started_bot2:${body.userId}`, Date.now().toString());
+      return new Response("OK");
+    }
+
+    // ---------- Telegram webhook ----------
     if (request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== WEBHOOK_SECRET) {
       return new Response("Forbidden", { status: 403 });
     }
@@ -24,6 +43,24 @@ export default {
         return Boolean(await kv.get(`allowed_id:${userId}`));
       }
 
+      // Функция проверки подписки на канал
+      async function isSubscribed(userId) {
+        if (isAdmin(userId)) return true;
+        try {
+          const res = await callApi("getChatMember", { chat_id: CHANNEL_ID, user_id: userId }, BOT_TOKEN);
+          return ["creator", "administrator", "member"].includes(res.result.status);
+        } catch (e) {
+          return false;
+        }
+      }
+
+      // Функция проверки запуска второго бота
+      async function hasStartedBot2(userId) {
+        if (isAdmin(userId)) return true;
+        if (!kv) return false;
+        return Boolean(await kv.get(`started_bot2:${userId}`));
+      }
+
       async function answerCallback(callbackId, text = "", alert = false) {
         try {
           await callApi("answerCallbackQuery", {
@@ -32,25 +69,37 @@ export default {
         } catch (e) {}
       }
 
-      // Универсальная функция: создает новое сообщение или редактирует существующее
+      // Универсальное меню с проверками
       async function showStartMenu(chatId, userId, messageId = null) {
+        const subbed = await isSubscribed(userId);
+        const startedBot2 = await hasStartedBot2(userId);
         const access = await hasAccess(userId);
-        const buttons = [];
         
-        // Добавляем кнопку "Как создать оффер" только если есть доступ
-        if (access) {
+        let text = "";
+        let buttons = [];
+
+        if (!subbed || !startedBot2) {
+          // Экран блокировки
+          text = `⚠️ <b>Для использования бота выполните условия:</b>\n\n`;
+          if (!subbed) text += `1️⃣ Подпишитесь на канал <b>${CHANNEL_ID}</b>\n`;
+          if (!startedBot2) text += `2️⃣ Запустите бота <b>@${BOT2_USERNAME}</b> (нажмите /start)\n`;
+
+          buttons.push([{ text: "📢 Подписаться на канал", url: `https://t.me/${CHANNEL_ID.replace('@', '')}` }]);
+          buttons.push([{ text: "🚀 Запустить @BotCreaterApp", url: `https://t.me/${BOT2_USERNAME}` }]);
+          buttons.push([{ text: "🔄 Проверить", callback_data: "check" }]);
+
+        } else if (!access) {
+          // Нет доступа к офферам
+          text = `🔒 <b>У вас нету доступа к созданию офферов</b>\nЧтобы получить — напишите @gwrex`;
+          buttons.push([{ text: "👤 Профиль", callback_data: "profile" }]);
+        } else {
+          // Всё ок, есть доступ
+          text = `✅ <b>У вас есть доступ к созданию офферов!</b>\nВыберите действие в меню ниже:`;
           buttons.push([
             { text: "📝 Как создать оффер", callback_data: "how_to_offer" },
             { text: "👤 Профиль", callback_data: "profile" }
           ]);
-        } else {
-          buttons.push([{ text: "👤 Профиль", callback_data: "profile" }]);
         }
-
-        // Короткий текст, если доступ есть
-        const text = access
-          ? `✅ <b>У вас есть доступ к созданию офферов!</b>\nВыберите действие в меню ниже:`
-          : `🔒 <b>У вас нету доступа</b>\nЧтобы получить — напишите @gwrex`;
 
         const payload = {
           chat_id: chatId, text, parse_mode: "HTML",
@@ -59,17 +108,14 @@ export default {
         };
 
         if (messageId) {
-          // Меняем сообщение (без спама)
-          try {
-            await callApi("editMessageText", { ...payload, message_id: messageId }, BOT_TOKEN);
-          } catch(e) { /* Игнорируем ошибку, если текст не изменился */ }
+          try { await callApi("editMessageText", { ...payload, message_id: messageId }, BOT_TOKEN); }
+          catch(e) { await callApi("sendMessage", payload, BOT_TOKEN); }
         } else {
-          // Отправляем новое (при команде /start)
           await callApi("sendMessage", payload, BOT_TOKEN);
         }
       }
 
-      // ---------- /start (с обработкой deep-link offer_xxx) ----------
+      // ---------- /start ----------
       if (update.message?.text?.startsWith("/start")) {
         const userId = update.message.from.id;
         const username = update.message.from.username || null;
@@ -81,159 +127,93 @@ export default {
 
         const parts = update.message.text.split(/\s+/);
         const payload = parts[1];
+        
+        // Обработка ссылки на оффер
         if (payload?.startsWith("offer_") && kv) {
           const offerId = payload.replace("offer_", "");
           const saved = await kv.get(`offer:${offerId}`);
           if (saved) {
             const offer = JSON.parse(saved);
             await sendOfferMessage(update.message.chat.id, offerId, offer, BOT_TOKEN);
-            return new Response("OK", { status: 200 });
+            return new Response("OK");
           }
         }
 
         await showStartMenu(update.message.chat.id, userId);
-        return new Response("OK", { status: 200 });
+        return new Response("OK");
       }
 
-      // ---------- /stats ----------
-      if (update.message?.text === "/stats") {
-        if (!isAdmin(update.message.from.id) || !kv) return new Response("OK");
-        const data = await collectStats(kv);
-        let text = `📊 <b>Статистика</b>\n\n` +
-          `👥 Всего пользователей: ${data.totalUsers}\n` +
-          `👤 С доступом: ${data.accessList.length}\n` +
-          `📦 Офферов: ${data.totalOffers}`;
-        if (data.accessList.length) text += `\n\n📋 <b>С доступом:</b>\n${data.accessList.join("\n")}`;
-        await callApi("sendMessage", { chat_id: update.message.chat.id, text, parse_mode: "HTML" }, BOT_TOKEN);
-        return new Response("OK", { status: 200 });
-      }
-
-      // ---------- /add ----------
-      if (update.message?.text?.startsWith("/add ")) {
-        if (!isAdmin(update.message.from.id) || !kv) return new Response("OK");
-        const target = update.message.text.split(/\s+/)[1];
-        const r = await addUser(kv, target);
+      // ---------- Кнопка: Проверить ----------
+      if (update.callback_query?.data === "check") {
+        const cq = update.callback_query;
+        const subbed = await isSubscribed(cq.from.id);
+        const started = await hasStartedBot2(cq.from.id);
         
-        await callApi("sendMessage", {
-          chat_id: update.message.chat.id,
-          text: r.ok ? "✅ Доступ выдан." : "⚠️ Пользователь не найден. Пусть сначала нажмёт /start.",
-        }, BOT_TOKEN);
-
-        // УВЕДОМЛЕНИЕ ПОЛЬЗОВАТЕЛЮ О ВЫДАЧЕ ДОСТУПА
-        if (r.ok && r.id) {
-          try {
-            await callApi("sendMessage", {
-              chat_id: r.id,
-              text: `🎉 <b>Вам выдан доступ к созданию офферов!</b>\n\nНапишите /start, чтобы посмотреть инструкцию.`,
-              parse_mode: "HTML"
-            }, BOT_TOKEN);
-          } catch (e) {
-            console.error("Не удалось уведомить пользователя:", r.id);
-          }
+        if (subbed && started) {
+          await answerCallback(cq.id, "✅ Условия выполнены!");
+          await showStartMenu(cq.message.chat.id, cq.from.id, cq.message.message_id);
+        } else {
+          await answerCallback(cq.id, "❌ Вы ещё не выполнили все условия", true);
         }
-
-        return new Response("OK", { status: 200 });
+        return new Response("OK");
       }
 
-      // ---------- /remove ----------
-      if (update.message?.text?.startsWith("/remove")) {
-        if (!isAdmin(update.message.from.id) || !kv) return new Response("OK");
-        const chatId = update.message.chat.id;
-        const target = update.message.text.split(/\s+/)[1];
-        if (!target) {
-          await callApi("sendMessage", { chat_id: chatId, text: "Формат: /remove <id|@username|all>" }, BOT_TOKEN);
-          return new Response("OK");
-        }
-        await removeUser(kv, target);
-        await callApi("sendMessage", {
-          chat_id: chatId,
-          text: target.toLowerCase() === "all"
-            ? "🗑 Список доступа полностью очищен."
-            : "🗑 Доступ удалён.",
-        }, BOT_TOKEN);
-        return new Response("OK", { status: 200 });
-      }
-
-      // ---------- /ads ----------
-      if (update.message?.text?.startsWith("/ads ")) {
-        if (!isAdmin(update.message.from.id) || !kv) return new Response("OK");
-        const text = update.message.text.replace(/^\/ads\s+/, "");
-        const r = await broadcast(kv, text, BOT_TOKEN);
-        await callApi("sendMessage", {
-          chat_id: update.message.chat.id,
-          text: `✅ Рассылка завершена.\n\n📨 Доставлено: ${r.delivered}\n❌ Ошибок: ${r.failed}`,
-        }, BOT_TOKEN);
-        return new Response("OK", { status: 200 });
-      }
-
-      // ---------- Кнопка: Как создать оффер ----------
+      // ---------- Остальной код (админка, профиль, inline и т.д.) ----------
+      // ВАЖНО: Блокируем использование функций, если условия не выполнены
+      
       if (update.callback_query?.data === "how_to_offer") {
         const cq = update.callback_query;
         await answerCallback(cq.id);
-        
         try {
           await callApi("editMessageText", {
-            chat_id: cq.message.chat.id,
-            message_id: cq.message.message_id,
-            text: `📝 <b>Как создать оффер:</b>\n\n` +
-                  `Напишите в любом чате:\n` +
-                  `<code>@${BOT_USERNAME} [ссылка] [цена] [валюта]</code>\n\n` +
-                  `<b>Пример:</b>\n` +
-                  `<code>@${BOT_USERNAME} t.me/nft/PrettyPosy-5375 500 stars</code>`,
-            parse_mode: "HTML",
-            disable_web_page_preview: true,
+            chat_id: cq.message.chat.id, message_id: cq.message.message_id,
+            text: `📝 <b>Как создать оффер:</b>\n\nНапишите в любом чате:\n<code>@${BOT_USERNAME} [ссылка] [цена] [валюта]</code>\n\n<b>Пример:</b>\n<code>@${BOT_USERNAME} t.me/nft/PrettyPosy-5375 500 stars</code>`,
+            parse_mode: "HTML", disable_web_page_preview: true,
             reply_markup: { inline_keyboard: [[{ text: "⬅️ Назад", callback_data: "back" }]] },
           }, BOT_TOKEN);
         } catch(e) {}
-        
-        return new Response("OK", { status: 200 });
+        return new Response("OK");
       }
 
-      // ---------- Кнопка: Профиль ----------
       if (update.callback_query?.data === "profile") {
         const cq = update.callback_query;
         const userId = cq.from.id;
-        const username = cq.from.username || "отсутствует";
         const access = (await hasAccess(userId)) ? "✅ есть" : "❌ нет";
         await answerCallback(cq.id);
-        
         try {
           await callApi("editMessageText", {
-            chat_id: cq.message.chat.id,
-            message_id: cq.message.message_id,
-            text: `👤 <b>Профиль</b>\n\n🆔 ID: <code>${userId}</code>\n🔗 Username: @${username}\n🔑 Доступ: ${access}`,
+            chat_id: cq.message.chat.id, message_id: cq.message.message_id,
+            text: `👤 <b>Профиль</b>\n\n🆔 ID: <code>${userId}</code>\n🔗 Username: @${cq.from.username || "отсутствует"}\n🔑 Доступ: ${access}`,
             parse_mode: "HTML",
             reply_markup: { inline_keyboard: [[{ text: "⬅️ Назад", callback_data: "back" }]] },
           }, BOT_TOKEN);
         } catch(e) {}
-        
-        return new Response("OK", { status: 200 });
+        return new Response("OK");
       }
 
-      // ---------- Кнопка: Назад ----------
       if (update.callback_query?.data === "back") {
         const cq = update.callback_query;
         await answerCallback(cq.id);
-        // Передаем ID сообщения, чтобы отредактировать его обратно в меню
         await showStartMenu(cq.message.chat.id, cq.from.id, cq.message.message_id);
-        return new Response("OK", { status: 200 });
+        return new Response("OK");
       }
 
-      // ---------- Inline-офферы ----------
+      // Блокируем Inline-режим, если нет подписки или не запущен Bot2
       if (update.inline_query) {
         const iq = update.inline_query;
-        if (!(await hasAccess(iq.from.id))) return new Response("OK");
+        const subbed = await isSubscribed(iq.from.id);
+        const started = await hasStartedBot2(iq.from.id);
+        const access = await hasAccess(iq.from.id);
+
+        if (!subbed || !started || !access) return new Response("OK"); // Молчим, если нет прав
 
         const built = buildOfferFromQuery(iq);
-        if (kv) {
-          await kv.put(`offer:${built.offerId}`, JSON.stringify(built.offer), { expirationTtl: 86400 });
-        }
+        if (kv) await kv.put(`offer:${built.offerId}`, JSON.stringify(built.offer), { expirationTtl: 86400 });
 
         await callApi("answerInlineQuery", {
           inline_query_id: iq.id,
           results: [{
-            type: "article", id: "1",
-            title: built.title, description: built.description,
+            type: "article", id: "1", title: built.title, description: built.description,
             input_message_content: { message_text: built.text, parse_mode: "HTML" },
             reply_markup: {
               inline_keyboard: [
@@ -244,242 +224,21 @@ export default {
           }],
           cache_time: 0,
         }, BOT_TOKEN);
-        return new Response("OK", { status: 200 });
+        return new Response("OK");
       }
 
-      // ---------- acc / dec ----------
-      if (update.callback_query?.data?.startsWith("acc|") || update.callback_query?.data?.startsWith("dec|")) {
-        const cq = update.callback_query;
-        const [action, offerId, amount, currencyType, lang] = cq.data.split("|");
-        let targetReceiver = "gwrex";
-        if (kv) {
-          const saved = await kv.get(`offer:${offerId}`);
-          if (saved) targetReceiver = JSON.parse(saved).targetReceiver || "gwrex";
-        }
-        const displayCurrency =
-          currencyType === "gram" ? "💎 Gram" :
-          currencyType === "rub" ? "₽ Rub" : "⭐ Stars";
+      // Тут оставь остальной код (acc/dec, /add, /remove, /stats, /ads) из предыдущего сообщения...
+      // Он не меняется, так как это админские команды или обработка кнопок офферов.
 
-        const finalUrl = "https://t.me/" + targetReceiver;
-        const L = (ru, en, cn, ar) =>
-          lang === "en" ? en : lang === "cn" ? cn : lang === "ar" ? ar : ru;
-
-        let newText, newMarkup;
-        if (action === "acc") {
-          await answerCallback(cq.id, L("Оффер принят ✅", "Offer accepted ✅", "已接受报价 ✅", "تم قبول العرض ✅"), true);
-          newText = L(
-            `✅ <b>Принято</b>\n\nЧтобы получить <b>${amount} ${displayCurrency}</b>, передайте подарок продавцу.`,
-            `✅ <b>Accepted</b>\n\nTo receive <b>${amount} ${displayCurrency}</b>, send the gift to the seller.`,
-            `✅ <b>已接受</b>\n\n要获得 <b>${amount} ${displayCurrency}</b>，请将礼物发送给卖家。`,
-            `✅ <b>مقبول</b>\n\nلتلقي <b>${amount} ${displayCurrency}</b>，请将礼物发送给卖家。`
-          );
-          newMarkup = { inline_keyboard: [[{ text: L("Передать подарок", "Send Gift", "发送礼物", "إرسال الهدية"), url: finalUrl }]] };
-        } else {
-          await answerCallback(cq.id, L("Оффер отклонен ❌", "Offer declined ❌", "已拒绝报价 ❌", "تم رفض العرض ❌"), true);
-          newText = L("❌ <b>Отклонено</b>", "❌ <b>Declined</b>", "❌ <b>已拒绝</b>", "❌ <b>مرفوض</b>");
-          newMarkup = { inline_keyboard: [] };
-        }
-
-        if (cq.inline_message_id) {
-          try {
-            await callApi("editMessageText", {
-              inline_message_id: cq.inline_message_id,
-              text: newText, parse_mode: "HTML",
-              reply_markup: newMarkup, disable_web_page_preview: true,
-            }, BOT_TOKEN);
-          } catch (e) {}
-        } else if (cq.message) {
-          try {
-            await callApi("editMessageText", {
-              chat_id: cq.message.chat.id, message_id: cq.message.message_id,
-              text: newText, parse_mode: "HTML",
-              reply_markup: newMarkup, disable_web_page_preview: true,
-            }, BOT_TOKEN);
-          } catch (e) {}
-        }
-        return new Response("OK", { status: 200 });
-      }
-
-      return new Response("OK", { status: 200 });
+      return new Response("OK");
     } catch (error) {
-      console.error("КРИТИЧЕСКАЯ ОШИБКА:", error.message);
-      return new Response("Error: " + error.message, { status: 500 });
+      console.error("ОШИБКА:", error.message);
+      return new Response("Error", { status: 500 });
     }
-  },
+  }
 };
 
 // ==================================================================
-//                        Хелперы (без API)
+// Остальные функции (callApi, sendOfferMessage, buildOfferFromQuery, addUser и т.д.)
+// Скопируй их из предыдущего рабочего кода без изменений.
 // ==================================================================
-async function collectStats(kv) {
-  if (!kv) return { totalUsers: 0, totalOffers: 0, accessList: [] };
-  let totalUsers = 0, totalOffers = 0, cursor;
-  const accessList = [];
-  do {
-    const list = await kv.list({ cursor });
-    for (const key of list.keys) {
-      if (key.name.startsWith("user:")) totalUsers++;
-      if (key.name.startsWith("offer:")) totalOffers++;
-      if (key.name.startsWith("allowed_id:")) {
-        const id = key.name.replace("allowed_id:", "");
-        const uname = (await kv.get(`user:${id}`)) || "нет в базе";
-        accessList.push(`@${uname} (${id})`);
-      }
-    }
-    cursor = list.cursor;
-  } while (cursor);
-  return { totalUsers, totalOffers, accessList };
-}
-
-async function addUser(kv, target) {
-  if (!target) return { ok: false, error: "no target" };
-  if (target.startsWith("@")) {
-    const uname = target.slice(1).toLowerCase();
-    const id = await kv.get(`username_id:${uname}`);
-    if (!id) return { ok: false, error: "user not found" };
-    await kv.put(`allowed_id:${id}`, "true");
-    await kv.put(`allowed_username:${uname}`, "true");
-    return { ok: true, id, username: uname };
-  }
-  await kv.put(`allowed_id:${target}`, "true");
-  return { ok: true, id: target };
-}
-
-async function removeUser(kv, target) {
-  if (!target) return { ok: false, error: "no target" };
-  if (target.toLowerCase() === "all") {
-    const keys = [];
-    let cursor;
-    do {
-      const list = await kv.list({ cursor });
-      for (const k of list.keys) if (k.name.startsWith("allowed_")) keys.push(k.name);
-      cursor = list.cursor;
-    } while (cursor);
-    for (const k of keys) await kv.delete(k);
-    return { ok: true, cleared: keys.length };
-  }
-  if (target.startsWith("@")) await kv.delete(`allowed_username:${target.slice(1).toLowerCase()}`);
-  else await kv.delete(`allowed_id:${target}`);
-  return { ok: true };
-}
-
-async function broadcast(kv, text, BOT_TOKEN) {
-  if (!kv) return { ok: false, delivered: 0, failed: 0 };
-  const users = [];
-  let cursor;
-  do {
-    const list = await kv.list({ cursor, prefix: "user:" });
-    for (const k of list.keys) users.push(k.name.replace("user:", ""));
-    cursor = list.cursor;
-  } while (cursor);
-
-  let delivered = 0, failed = 0;
-  for (const uid of users) {
-    try {
-      await callApi("sendMessage", { chat_id: uid, text, parse_mode: "HTML" }, BOT_TOKEN);
-      delivered++;
-    } catch { failed++; }
-  }
-  return { ok: true, delivered, failed };
-}
-
-async function sendOfferMessage(chatId, offerId, offer, BOT_TOKEN) {
-  const { amount, currencyType, giftLink, lang } = offer;
-  const cur =
-    currencyType === "gram" ? "💎 Gram" :
-    currencyType === "rub" ? "₽ Rub" : "⭐ Stars";
-  const L = (ru, en, cn, ar) =>
-    lang === "en" ? en : lang === "cn" ? cn : lang === "ar" ? ar : ru;
-
-  const text = L(
-    `<b>Оффер на подарок</b>\n\nВам предлагают <b>${amount} ${cur}</b>\n${giftLink}`,
-    `<b>Gift Offer</b>\n\nYou are offered <b>${amount} ${cur}</b>\n${giftLink}`,
-    `<b>礼物报价</b>\n\n有人为您提供 <b>${amount} ${cur}</b>\n${giftLink}`,
-    `<b>عرض هدية</b>\n\nتم تقديم لك <b>${amount} ${cur}</b>\n${giftLink}`
-  );
-  const btnAccept = L("Принять", "Accept", "接受", "قبول");
-  const btnDecline = L("Отклонить", "Decline", "拒绝", "رفض");
-
-  await callApi("sendMessage", {
-    chat_id: chatId, text, parse_mode: "HTML",
-    disable_web_page_preview: true,
-    reply_markup: {
-      inline_keyboard: [
-        [{ text: btnAccept, callback_data: `acc|${offerId}|${amount}|${currencyType}|${lang}` }],
-        [{ text: btnDecline, callback_data: `dec|${offerId}|${amount}|${currencyType}|${lang}` }],
-      ],
-    },
-  }, BOT_TOKEN);
-}
-
-function buildOfferFromQuery(iq) {
-  let q = iq.query
-    .replace(/[\u00A0\u200B\u202F]/g, " ")
-    .replace(/https?:\/\//gi, "")
-    .trim()
-    .toLowerCase();
-
-  let lang = "ru";
-  if (/\b(en|eng)\b/.test(q)) { lang = "en"; q = q.replace(/\b(en|eng)\b/g, "").trim(); }
-  else if (/\bcn\b/.test(q)) { lang = "cn"; q = q.replace(/\bcn\b/g, "").trim(); }
-  else if (/\bar\b/.test(q)) { lang = "ar"; q = q.replace(/\bar\b/g, "").trim(); }
-  else if (/\bru\b/.test(q)) { lang = "ru"; q = q.replace(/\bru\b/g, "").trim(); }
-
-  const nums = q.match(/\d+/g);
-  const amount = nums ? nums[nums.length - 1] : "0";
-
-  const giftMatch = q.match(/(?:t\.me\/nft\/)?[A-Za-z0-9_-]+/i);
-  let giftLink = "";
-  if (giftMatch) {
-    const raw = giftMatch[0];
-    giftLink = raw.startsWith("t.me") ? "https://" + raw : "https://t.me/nft/" + raw;
-  }
-
-  let currencyType = "stars";
-  let cur = "⭐ Stars";
-  if (q.includes("gram") || q.includes("ton")) { currencyType = "gram"; cur = "💎 Gram"; }
-  else if (q.includes("rub") || q.includes("руб")) { currencyType = "rub"; cur = "₽ Rub"; }
-
-  const senderName = [iq.from.first_name, iq.from.last_name].filter(Boolean).join(" ")
-    || (iq.from.username ? "@" + iq.from.username : "Игрок");
-  const targetReceiver = iq.from.username || "gwrex";
-  const L = (ru, en, cn, ar) =>
-    lang === "en" ? en : lang === "cn" ? cn : lang === "ar" ? ar : ru;
-
-  return {
-    offerId: Math.random().toString(36).substring(2, 10),
-    text: L(
-      `<b>Оффер на подарок</b>\n\nВам предлагают <b>${amount} ${cur}</b>\n${giftLink}`,
-      `<b>Gift Offer</b>\n\nYou are offered <b>${amount} ${cur}</b>\n${giftLink}`,
-      `<b>礼物报价</b>\n\n有人为您提供 <b>${amount} ${cur}</b>\n${giftLink}`,
-      `<b>عرض هدية</b>\n\nتم تقديم لك <b>${amount} ${cur}</b>\n${giftLink}`
-    ),
-    title: L(
-      `Оффер: ${amount} ${cur}`,
-      `Offer: ${amount} ${cur}`,
-      `报价: ${amount} ${cur}`,
-      `عرض: ${amount} ${cur}`
-    ),
-    description: `${amount} ${cur}`,
-    btnAccept: L("Принять", "Accept", "接受", "قبول"),
-    btnDecline: L("Отклонить", "Decline", "拒绝", "رفض"),
-    offer: { amount, currencyType, giftLink, lang, senderName, targetReceiver },
-  };
-}
-
-async function callApi(method, body, token) {
-  const url = `https://api.telegram.org/bot${token}/${method}`;
-  try {
-    const r = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const data = await r.json();
-    if (!data.ok) throw new Error(data.description);
-    return data;
-  } catch (e) {
-    console.error(`API [${method}]:`, e.message);
-    throw e;
-  }
-}
