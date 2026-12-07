@@ -2,12 +2,6 @@ const ADMIN_ID = 5151757168;
 const WEBHOOK_SECRET = "GarisOffer9231998";
 const BOT_USERNAME = "garisoffer_bot";
 
-const CORS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-};
-
 export default {
   async fetch(request, env, ctx) {
     const BOT_TOKEN = env.BOT_TOKEN;
@@ -15,16 +9,6 @@ export default {
 
     if (!BOT_TOKEN) return new Response("Bot token is not configured", { status: 500 });
 
-    const url = new URL(request.url);
-
-    if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
-
-    // ---------- API для Mini App ----------
-    if (url.pathname.startsWith("/api/")) {
-      return handleApi(request, env, CORS);
-    }
-
-    // ---------- Telegram webhook ----------
     if (request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== WEBHOOK_SECRET) {
       return new Response("Forbidden", { status: 403 });
     }
@@ -52,10 +36,6 @@ export default {
       async function showStartMenu(chatId, userId, messageId = null) {
         const access = await hasAccess(userId);
         const buttons = [];
-        
-        if (env.WEBAPP_URL) {
-          buttons.push([{ text: "🚀 Открыть приложение", web_app: { url: env.WEBAPP_URL } }]);
-        }
         
         // Добавляем кнопку "Как создать оффер" только если есть доступ
         if (access) {
@@ -148,7 +128,7 @@ export default {
               parse_mode: "HTML"
             }, BOT_TOKEN);
           } catch (e) {
-            console.error("Не удалось уведомить пользователя (возможно, заблокировал бота):", r.id);
+            console.error("Не удалось уведомить пользователя:", r.id);
           }
         }
 
@@ -329,116 +309,8 @@ export default {
 };
 
 // ==================================================================
-//                                API
+//                        Хелперы (без API)
 // ==================================================================
-async function handleApi(request, env, corsHeaders) {
-  const url = new URL(request.url);
-  const BOT_TOKEN = env.BOT_TOKEN;
-  const kv = env.USERS_KV;
-
-  const json = (obj, status = 200) =>
-    new Response(JSON.stringify(obj), {
-      status,
-      headers: { "Content-Type": "application/json", ...corsHeaders },
-    });
-
-  try {
-    const body = await request.json().catch(() => ({}));
-    const initData = body.initData;
-    if (!initData) return json({ ok: false, error: "no initData" }, 401);
-
-    const tgUser = await validateInitData(initData, BOT_TOKEN);
-    if (!tgUser?.id) return json({ ok: false, error: "invalid initData" }, 401);
-
-    const userId = tgUser.id;
-    const isAdmin = userId === ADMIN_ID;
-    const hasAccess = isAdmin || Boolean(kv && (await kv.get(`allowed_id:${userId}`)));
-
-    switch (url.pathname) {
-      case "/api/auth": {
-        if (kv) {
-          await kv.put(`user:${userId}`, tgUser.username || "no_username");
-          if (tgUser.username)
-            await kv.put(`username_id:${tgUser.username.toLowerCase()}`, String(userId));
-        }
-        return json({
-          ok: true,
-          user: {
-            id: userId,
-            username: tgUser.username || null,
-            first_name: tgUser.first_name || "",
-            last_name: tgUser.last_name || "",
-          },
-          isAdmin,
-          hasAccess,
-          botUsername: BOT_USERNAME,
-        });
-      }
-      case "/api/stats": {
-        if (!isAdmin) return json({ ok: false, error: "forbidden" }, 403);
-        const data = await collectStats(kv);
-        return json({ ok: true, ...data });
-      }
-      case "/api/add": {
-        if (!isAdmin) return json({ ok: false, error: "forbidden" }, 403);
-        return json(await addUser(kv, body.target));
-      }
-      case "/api/remove": {
-        if (!isAdmin) return json({ ok: false, error: "forbidden" }, 403);
-        return json(await removeUser(kv, body.target));
-      }
-      case "/api/broadcast": {
-        if (!isAdmin) return json({ ok: false, error: "forbidden" }, 403);
-        if (!body.text?.trim()) return json({ ok: false, error: "empty text" }, 400);
-        return json(await broadcast(kv, body.text, BOT_TOKEN));
-      }
-      case "/api/offer": {
-        if (!hasAccess) return json({ ok: false, error: "no access" }, 403);
-        return json(await createOfferApi(kv, BOT_TOKEN, body, tgUser));
-      }
-      default:
-        return json({ ok: false, error: "not found" }, 404);
-    }
-  } catch (e) {
-    return json({ ok: false, error: e.message }, 500);
-  }
-}
-
-// ==================================================================
-//                          Хелперы API
-// ==================================================================
-async function validateInitData(initData, botToken) {
-  const params = new URLSearchParams(initData);
-  const hash = params.get("hash");
-  if (!hash) return null;
-  params.delete("hash");
-
-  const authDate = parseInt(params.get("auth_date") || "0", 10);
-  if (!authDate || Date.now() / 1000 - authDate > 86400) return null;
-
-  const dataCheckString = [...params.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([k, v]) => `${k}=${v}`)
-    .join("\n");
-
-  const enc = new TextEncoder();
-  const webAppKey = await crypto.subtle.importKey(
-    "raw", enc.encode("WebAppData"),
-    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
-  );
-  const secret = await crypto.subtle.sign("HMAC", webAppKey, enc.encode(botToken));
-  const hmacKey = await crypto.subtle.importKey(
-    "raw", secret,
-    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
-  );
-  const sig = await crypto.subtle.sign("HMAC", hmacKey, enc.encode(dataCheckString));
-  const hex = [...new Uint8Array(sig)].map(b => b.toString(16).padStart(2, "0")).join("");
-
-  if (hex !== hash) return null;
-  const userJson = params.get("user");
-  return userJson ? JSON.parse(userJson) : null;
-}
-
 async function collectStats(kv) {
   if (!kv) return { totalUsers: 0, totalOffers: 0, accessList: [] };
   let totalUsers = 0, totalOffers = 0, cursor;
@@ -511,56 +383,11 @@ async function broadcast(kv, text, BOT_TOKEN) {
   return { ok: true, delivered, failed };
 }
 
-async function createOfferApi(kv, BOT_TOKEN, body, tgUser) {
-  if (!kv) return { ok: false, error: "KV not configured" };
-  const giftRaw = (body.giftLink || "").trim();
-  const amount = String(body.amount || "").trim();
-  const currency = ["stars", "gram", "rub"].includes(body.currency) ? body.currency : "stars";
-  const lang = ["ru", "en", "cn", "ar"].includes(body.lang) ? body.lang : "ru";
-  const recipient = (body.recipient || "").replace(/^@/, "").toLowerCase();
-
-  if (!giftRaw || !amount) return { ok: false, error: "giftLink and amount required" };
-
-  let link = giftRaw.replace(/^https?:\/\//, "");
-  if (!link.startsWith("t.me")) link = "t.me/nft/" + link;
-  const giftLink = "https://" + link;
-
-  const offerId = Math.random().toString(36).substring(2, 10);
-  const offer = {
-    amount,
-    currencyType: currency,
-    giftLink,
-    lang,
-    senderName:
-      [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ") ||
-      (tgUser.username ? "@" + tgUser.username : "Игрок"),
-    targetReceiver: tgUser.username || "gwrex",
-  };
-  await kv.put(`offer:${offerId}`, JSON.stringify(offer), { expirationTtl: 86400 });
-
-  if (recipient) {
-    const rid = await kv.get(`username_id:${recipient}`);
-    if (rid) {
-      try {
-        await sendOfferMessage(rid, offerId, offer, BOT_TOKEN);
-        return { ok: true, offerId, sent: true, recipient };
-      } catch (e) {}
-    }
-  }
-
-  const deepLink = `https://t.me/${BOT_USERNAME}?start=offer_${offerId}`;
-  return { ok: true, offerId, deepLink, sent: false };
-}
-
-// ==================================================================
-//                     Общий рендер оффера
-// ==================================================================
 async function sendOfferMessage(chatId, offerId, offer, BOT_TOKEN) {
   const { amount, currencyType, giftLink, lang } = offer;
   const cur =
     currencyType === "gram" ? "💎 Gram" :
     currencyType === "rub" ? "₽ Rub" : "⭐ Stars";
-
   const L = (ru, en, cn, ar) =>
     lang === "en" ? en : lang === "cn" ? cn : lang === "ar" ? ar : ru;
 
@@ -585,9 +412,6 @@ async function sendOfferMessage(chatId, offerId, offer, BOT_TOKEN) {
   }, BOT_TOKEN);
 }
 
-// ==================================================================
-//                     Inline: сборка оффера
-// ==================================================================
 function buildOfferFromQuery(iq) {
   let q = iq.query
     .replace(/[\u00A0\u200B\u202F]/g, " ")
@@ -616,38 +440,33 @@ function buildOfferFromQuery(iq) {
   if (q.includes("gram") || q.includes("ton")) { currencyType = "gram"; cur = "💎 Gram"; }
   else if (q.includes("rub") || q.includes("руб")) { currencyType = "rub"; cur = "₽ Rub"; }
 
-  let senderName = [iq.from.first_name, iq.from.last_name].filter(Boolean).join(" ")
+  const senderName = [iq.from.first_name, iq.from.last_name].filter(Boolean).join(" ")
     || (iq.from.username ? "@" + iq.from.username : "Игрок");
-
   const targetReceiver = iq.from.username || "gwrex";
   const L = (ru, en, cn, ar) =>
     lang === "en" ? en : lang === "cn" ? cn : lang === "ar" ? ar : ru;
 
-  const text = L(
-    `<b>Оффер на подарок</b>\n\nВам предлагают <b>${amount} ${cur}</b>\n${giftLink}`,
-    `<b>Gift Offer</b>\n\nYou are offered <b>${amount} ${cur}</b>\n${giftLink}`,
-    `<b>礼物报价</b>\n\n有人为您提供 <b>${amount} ${cur}</b>\n${giftLink}`,
-    `<b>عرض هدية</b>\n\nتم تقديم لك <b>${amount} ${cur}</b>\n${giftLink}`
-  );
-  const title = L(
-    `Оффер: ${amount} ${cur}`,
-    `Offer: ${amount} ${cur}`,
-    `报价: ${amount} ${cur}`,
-    `عرض: ${amount} ${cur}`
-  );
-
   return {
     offerId: Math.random().toString(36).substring(2, 10),
-    text, title, description: `${amount} ${cur}`,
+    text: L(
+      `<b>Оффер на подарок</b>\n\nВам предлагают <b>${amount} ${cur}</b>\n${giftLink}`,
+      `<b>Gift Offer</b>\n\nYou are offered <b>${amount} ${cur}</b>\n${giftLink}`,
+      `<b>礼物报价</b>\n\n有人为您提供 <b>${amount} ${cur}</b>\n${giftLink}`,
+      `<b>عرض هدية</b>\n\nتم تقديم لك <b>${amount} ${cur}</b>\n${giftLink}`
+    ),
+    title: L(
+      `Оффер: ${amount} ${cur}`,
+      `Offer: ${amount} ${cur}`,
+      `报价: ${amount} ${cur}`,
+      `عرض: ${amount} ${cur}`
+    ),
+    description: `${amount} ${cur}`,
     btnAccept: L("Принять", "Accept", "接受", "قبول"),
     btnDecline: L("Отклонить", "Decline", "拒绝", "رفض"),
     offer: { amount, currencyType, giftLink, lang, senderName, targetReceiver },
   };
 }
 
-// ==================================================================
-//                        API Telegram
-// ==================================================================
 async function callApi(method, body, token) {
   const url = `https://api.telegram.org/bot${token}/${method}`;
   try {
