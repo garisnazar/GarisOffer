@@ -1,10 +1,7 @@
 const ADMIN_ID = 5151757168;
 const WEBHOOK_SECRET = "GarisOffer9231998";
 const BOT_USERNAME = "garisoffer_bot";
-
-// НАСТРОЙКИ ДЛЯ ПРОВЕРКИ
 const CHANNEL_ID = "@GarisOffer"; // Твой канал
-const BOT2_USERNAME = "BotCreaterApp"; // Второй бот (без @)
 
 export default {
   async fetch(request, env, ctx) {
@@ -13,23 +10,6 @@ export default {
 
     if (!BOT_TOKEN) return new Response("Bot token is not configured", { status: 500 });
 
-    const url = new URL(request.url);
-
-    // ---------- Внутренний API (второй бот стучится сюда) ----------
-    if (url.pathname === "/internal/bot2-started") {
-      if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
-      const body = await request.json().catch(() => ({}));
-      
-      // Если секрет не совпадает — отказываем
-      if (body.secret !== (env.BOT2_SECRET || "secret123") || !body.userId || !kv) {
-        return new Response("Forbidden", { status: 403 });
-      }
-
-      await kv.put(`started_bot2:${body.userId}`, Date.now().toString());
-      return new Response("OK");
-    }
-
-    // ---------- Telegram webhook ----------
     if (request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== WEBHOOK_SECRET) {
       return new Response("Forbidden", { status: 403 });
     }
@@ -56,13 +36,6 @@ export default {
         }
       }
 
-      // Проверка запуска второго бота
-      async function hasStartedBot2(userId) {
-        if (isAdmin(userId)) return true;
-        if (!kv) return false;
-        return Boolean(await kv.get(`started_bot2:${userId}`));
-      }
-
       async function answerCallback(callbackId, text = "", alert = false) {
         try {
           await callApi("answerCallbackQuery", {
@@ -74,24 +47,19 @@ export default {
       // ================= ГЛАВНОЕ МЕНЮ =================
       async function showStartMenu(chatId, userId, messageId = null) {
         const subbed = await isSubscribed(userId);
-        const startedBot2 = await hasStartedBot2(userId);
         const access = await hasAccess(userId);
         
         let text = "";
         let buttons = [];
 
-        // Если не подписан ИЛИ не запустил второго бота
-        if (!subbed || !startedBot2) {
-          text = `⚠️ <b>Для использования бота выполните условия:</b>\n\n`;
-          if (!subbed) text += `1️⃣ Подпишитесь на канал <b>${CHANNEL_ID}</b>\n`;
-          if (!startedBot2) text += `2️⃣ Запустите бота <b>@${BOT2_USERNAME}</b> (нажмите /start)\n`;
-
+        // Если не подписан на канал
+        if (!subbed) {
+          text = `⚠️ <b>Для использования бота подпишитесь на канал</b>\n\n👇 Нажмите кнопку ниже, а затем «🔄 Проверить»`;
           buttons.push([{ text: "📢 Подписаться на канал", url: `https://t.me/${CHANNEL_ID.replace('@', '')}` }]);
-          buttons.push([{ text: `🚀 Запустить @${BOT2_USERNAME}`, url: `https://t.me/${BOT2_USERNAME}` }]);
           buttons.push([{ text: "🔄 Проверить", callback_data: "check" }]);
 
         } else if (!access) {
-          // Подписан и запустил, но админ не выдал доступ
+          // Подписан, но админ не выдал доступ к офферам
           text = `🔒 <b>У вас нету доступа к созданию офферов</b>\nЧтобы получить — напишите @gwrex`;
           buttons.push([{ text: "👤 Профиль", callback_data: "profile" }]);
         } else {
@@ -148,18 +116,17 @@ export default {
       if (update.callback_query?.data === "check") {
         const cq = update.callback_query;
         const subbed = await isSubscribed(cq.from.id);
-        const started = await hasStartedBot2(cq.from.id);
         
-        if (subbed && started) {
-          await answerCallback(cq.id, "✅ Условия выполнены!");
+        if (subbed) {
+          await answerCallback(cq.id, "✅ Подписка подтверждена!");
           await showStartMenu(cq.message.chat.id, cq.from.id, cq.message.message_id);
         } else {
-          await answerCallback(cq.id, "❌ Вы ещё не выполнили все условия", true);
+          await answerCallback(cq.id, "❌ Вы ещё не подписались на канал", true);
         }
         return new Response("OK");
       }
 
-      // ---------- Остальной код (кнопки и т.д.) ----------
+      // ---------- Остальной код ----------
       if (update.callback_query?.data === "how_to_offer") {
         const cq = update.callback_query;
         await answerCallback(cq.id);
@@ -197,10 +164,13 @@ export default {
         return new Response("OK");
       }
 
+      // ---------- Inline (Создание офферов) ----------
       if (update.inline_query) {
         const iq = update.inline_query;
-        if (!(await isSubscribed(iq.from.id)) || !(await hasStartedBot2(iq.from.id)) || !(await hasAccess(iq.from.id))) {
-            return new Response("OK"); // Блокируем, если условия не выполнены
+        
+        // Проверяем подписку и доступ
+        if (!(await isSubscribed(iq.from.id)) || !(await hasAccess(iq.from.id))) {
+            return new Response("OK"); 
         }
 
         const built = buildOfferFromQuery(iq);
@@ -223,6 +193,7 @@ export default {
         return new Response("OK");
       }
 
+      // ---------- Кнопки Принять / Отклонить ----------
       if (update.callback_query?.data?.startsWith("acc|") || update.callback_query?.data?.startsWith("dec|")) {
         const cq = update.callback_query;
         const [action, offerId, amount, currencyType, lang] = cq.data.split("|");
@@ -254,28 +225,132 @@ export default {
         return new Response("OK");
       }
 
-      // АДМИНКА (add, remove, stats, ads) — оставляем как было
+      // ---------- Админка ----------
       if (update.message?.text === "/stats" && isAdmin(update.message.from.id) && kv) {
-         // ... код статистики ...
+        const data = await collectStats(kv);
+        let text = `📊 <b>Статистика</b>\n\n👥 Всего пользователей: ${data.totalUsers}\n👤 С доступом: ${data.accessList.length}\n📦 Офферов: ${data.totalOffers}`;
+        if (data.accessList.length) text += `\n\n📋 <b>С доступом:</b>\n${data.accessList.join("\n")}`;
+        await callApi("sendMessage", { chat_id: update.message.chat.id, text, parse_mode: "HTML" }, BOT_TOKEN);
+        return new Response("OK");
       }
+
       if (update.message?.text?.startsWith("/add ") && isAdmin(update.message.from.id) && kv) {
-         // ... код выдачи доступа ...
+        const target = update.message.text.split(/\s+/)[1];
+        const r = await addUser(kv, target);
+        await callApi("sendMessage", {
+          chat_id: update.message.chat.id,
+          text: r.ok ? "✅ Доступ выдан." : "⚠️ Пользователь не найден. Пусть сначала нажмёт /start.",
+        }, BOT_TOKEN);
+        if (r.ok && r.id) {
+          try {
+            await callApi("sendMessage", { chat_id: r.id, text: `🎉 <b>Вам выдан доступ к созданию офферов!</b>\n\nНапишите /start, чтобы посмотреть инструкцию.`, parse_mode: "HTML" }, BOT_TOKEN);
+          } catch (e) {}
+        }
+        return new Response("OK");
       }
+
       if (update.message?.text?.startsWith("/remove") && isAdmin(update.message.from.id) && kv) {
-         // ... код удаления доступа ...
+        const chatId = update.message.chat.id;
+        const target = update.message.text.split(/\s+/)[1];
+        if (!target) {
+          await callApi("sendMessage", { chat_id: chatId, text: "Формат: /remove <id|@username|all>" }, BOT_TOKEN);
+          return new Response("OK");
+        }
+        await removeUser(kv, target);
+        await callApi("sendMessage", { chat_id: chatId, text: target.toLowerCase() === "all" ? "🗑 Список доступа полностью очищен." : "🗑 Доступ удалён." }, BOT_TOKEN);
+        return new Response("OK");
+      }
+
+      if (update.message?.text?.startsWith("/ads ") && isAdmin(update.message.from.id) && kv) {
+        const text = update.message.text.replace(/^\/ads\s+/, "");
+        const r = await broadcast(kv, text, BOT_TOKEN);
+        await callApi("sendMessage", { chat_id: update.message.chat.id, text: `✅ Рассылка завершена.\n\n📨 Доставлено: ${r.delivered}\n❌ Ошибок: ${r.failed}` }, BOT_TOKEN);
+        return new Response("OK");
       }
 
       return new Response("OK");
     } catch (error) {
       console.error("ОШИБКА:", error.message);
-      return new Response("Error", { status: 500 });
+      return new Response("Error: " + error.message, { status: 500 });
     }
   }
 };
 
 // ==================================================================
-// ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ (добавь их в самый низ файла)
+// ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
 // ==================================================================
+async function collectStats(kv) {
+  if (!kv) return { totalUsers: 0, totalOffers: 0, accessList: [] };
+  let totalUsers = 0, totalOffers = 0, cursor;
+  const accessList = [];
+  do {
+    const list = await kv.list({ cursor });
+    for (const key of list.keys) {
+      if (key.name.startsWith("user:")) totalUsers++;
+      if (key.name.startsWith("offer:")) totalOffers++;
+      if (key.name.startsWith("allowed_id:")) {
+        const id = key.name.replace("allowed_id:", "");
+        const uname = (await kv.get(`user:${id}`)) || "нет в базе";
+        accessList.push(`@${uname} (${id})`);
+      }
+    }
+    cursor = list.cursor;
+  } while (cursor);
+  return { totalUsers, totalOffers, accessList };
+}
+
+async function addUser(kv, target) {
+  if (!target) return { ok: false, error: "no target" };
+  if (target.startsWith("@")) {
+    const uname = target.slice(1).toLowerCase();
+    const id = await kv.get(`username_id:${uname}`);
+    if (!id) return { ok: false, error: "user not found" };
+    await kv.put(`allowed_id:${id}`, "true");
+    await kv.put(`allowed_username:${uname}`, "true");
+    return { ok: true, id, username: uname };
+  }
+  await kv.put(`allowed_id:${target}`, "true");
+  return { ok: true, id: target };
+}
+
+async function removeUser(kv, target) {
+  if (!target) return { ok: false, error: "no target" };
+  if (target.toLowerCase() === "all") {
+    const keys = [];
+    let cursor;
+    do {
+      const list = await kv.list({ cursor });
+      for (const k of list.keys) if (k.name.startsWith("allowed_")) keys.push(k.name);
+      cursor = list.cursor;
+    } while (cursor);
+    for (const k of keys) await kv.delete(k);
+    return { ok: true, cleared: keys.length };
+  }
+  if (target.startsWith("@")) await kv.delete(`allowed_username:${target.slice(1).toLowerCase()}`);
+  else await kv.delete(`allowed_id:${target}`);
+  return { ok: true };
+}
+
+async function broadcast(kv, text, BOT_TOKEN) {
+  if (!kv) return { ok: false, delivered: 0, failed: 0 };
+  const users = [];
+  let cursor;
+  do {
+    const list = await kv.list({ cursor, prefix: "user:" });
+    for (const k of list.keys) users.push(k.name.replace("user:", ""));
+    cursor = list.cursor;
+  } while (cursor);
+
+  let delivered = 0, failed = 0;
+  for (const uid of users) {
+    try {
+      await callApi("sendMessage", { chat_id: uid, text, parse_mode: "HTML" }, BOT_TOKEN);
+      delivered++;
+    } catch { failed++; }
+  }
+  return { ok: true, delivered, failed };
+}
+
 async function callApi(method, body, token) {
   const url = `https://api.telegram.org/bot${token}/${method}`;
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -283,6 +358,7 @@ async function callApi(method, body, token) {
   if (!data.ok) throw new Error(data.description);
   return data;
 }
+
 async function sendOfferMessage(chatId, offerId, offer, BOT_TOKEN) {
   const { amount, currencyType, giftLink, lang } = offer;
   const cur = currencyType === "gram" ? "💎 Gram" : currencyType === "rub" ? "₽ Rub" : "⭐ Stars";
@@ -290,6 +366,7 @@ async function sendOfferMessage(chatId, offerId, offer, BOT_TOKEN) {
   const text = L(`<b>Оффер на подарок</b>\n\nВам предлагают <b>${amount} ${cur}</b>\n${giftLink}`, `<b>Gift Offer</b>\n\nYou are offered <b>${amount} ${cur}</b>\n${giftLink}`, `<b>礼物报价</b>\n\n有人为您提供 <b>${amount} ${cur}</b>\n${giftLink}`, `<b>عرض هدية</b>\n\nتم تقديم لك <b>${amount} ${cur}</b>\n${giftLink}`);
   await callApi("sendMessage", { chat_id: chatId, text, parse_mode: "HTML", disable_web_page_preview: true, reply_markup: { inline_keyboard: [[{ text: L("Принять", "Accept", "接受", "قبول"), callback_data: `acc|${offerId}|${amount}|${currencyType}|${lang}` }], [{ text: L("Отклонить", "Decline", "拒绝", "رفض"), callback_data: `dec|${offerId}|${amount}|${currencyType}|${lang}` }]] } }, BOT_TOKEN);
 }
+
 function buildOfferFromQuery(iq) {
   let q = iq.query.replace(/[\u00A0\u200B\u202F]/g, " ").replace(/https?:\/\//gi, "").trim().toLowerCase();
   let lang = "ru";
