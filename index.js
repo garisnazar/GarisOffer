@@ -19,6 +19,7 @@ export default {
       const update = await request.json();
       const isAdmin = (userId) => userId === ADMIN_ID;
 
+      // Проверка доступа (выдан ли админом)
       async function hasAccess(userId) {
         if (isAdmin(userId)) return true;
         if (!kv) return false;
@@ -32,7 +33,7 @@ export default {
           const res = await callApi("getChatMember", { chat_id: CHANNEL_ID, user_id: userId }, BOT_TOKEN);
           return ["creator", "administrator", "member"].includes(res.result.status);
         } catch (e) {
-          return false; // Если бот не админ в канале или ошибка
+          return false;
         }
       }
 
@@ -52,18 +53,15 @@ export default {
         let text = "";
         let buttons = [];
 
-        // Если не подписан на канал
         if (!subbed) {
           text = `⚠️ <b>Для использования бота подпишитесь на канал</b>\n\n👇 Нажмите кнопку ниже, а затем «🔄 Проверить»`;
           buttons.push([{ text: "📢 Подписаться на канал", url: `https://t.me/${CHANNEL_ID.replace('@', '')}` }]);
           buttons.push([{ text: "🔄 Проверить", callback_data: "check" }]);
 
         } else if (!access) {
-          // Подписан, но админ не выдал доступ к офферам
           text = `🔒 <b>У вас нету доступа к созданию офферов</b>\nЧтобы получить — напишите @gwrex`;
           buttons.push([{ text: "👤 Профиль", callback_data: "profile" }]);
         } else {
-          // Всё отлично
           text = `✅ <b>У вас есть доступ к созданию офферов!</b>\nВыберите действие в меню ниже:`;
           buttons.push([
             { text: "📝 Как создать оффер", callback_data: "how_to_offer" },
@@ -84,6 +82,8 @@ export default {
           await callApi("sendMessage", payload, BOT_TOKEN);
         }
       }
+
+      // ================= КОМАНДЫ =================
 
       // ---------- /start ----------
       if (update.message?.text?.startsWith("/start")) {
@@ -112,7 +112,76 @@ export default {
         return new Response("OK");
       }
 
-      // ---------- Кнопка: Проверить ----------
+      // ---------- /stats ----------
+      if (update.message?.text === "/stats") {
+        if (!isAdmin(update.message.from.id) || !kv) return new Response("OK");
+        const data = await collectStats(kv);
+        let text = `📊 <b>Статистика</b>\n\n` +
+          `👥 Всего пользователей: ${data.totalUsers}\n` +
+          `👤 С доступом: ${data.accessList.length}\n` +
+          `📦 Офферов: ${data.totalOffers}`;
+        if (data.accessList.length) text += `\n\n📋 <b>С доступом:</b>\n${data.accessList.join("\n")}`;
+        await callApi("sendMessage", { chat_id: update.message.chat.id, text, parse_mode: "HTML" }, BOT_TOKEN);
+        return new Response("OK");
+      }
+
+      // ---------- /add ----------
+      if (update.message?.text?.startsWith("/add ")) {
+        if (!isAdmin(update.message.from.id) || !kv) return new Response("OK");
+        const target = update.message.text.split(/\s+/)[1];
+        const r = await addUser(kv, target);
+        
+        await callApi("sendMessage", {
+          chat_id: update.message.chat.id,
+          text: r.ok ? "✅ Доступ выдан." : "⚠️ Пользователь не найден. Пусть сначала нажмёт /start.",
+        }, BOT_TOKEN);
+
+        if (r.ok && r.id) {
+          try {
+            await callApi("sendMessage", {
+              chat_id: r.id,
+              text: `🎉 <b>Вам выдан доступ к созданию офферов!</b>\n\nНапишите /start, чтобы посмотреть инструкцию.`,
+              parse_mode: "HTML"
+            }, BOT_TOKEN);
+          } catch (e) {}
+        }
+        return new Response("OK");
+      }
+
+      // ---------- /remove ----------
+      if (update.message?.text?.startsWith("/remove")) {
+        if (!isAdmin(update.message.from.id) || !kv) return new Response("OK");
+        const chatId = update.message.chat.id;
+        const target = update.message.text.split(/\s+/)[1];
+        if (!target) {
+          await callApi("sendMessage", { chat_id: chatId, text: "Формат: /remove <id|@username|all>" }, BOT_TOKEN);
+          return new Response("OK");
+        }
+        await removeUser(kv, target);
+        await callApi("sendMessage", {
+          chat_id: chatId,
+          text: target.toLowerCase() === "all"
+            ? "🗑 Список доступа полностью очищен."
+            : "🗑 Доступ удалён.",
+        }, BOT_TOKEN);
+        return new Response("OK");
+      }
+
+      // ---------- /ads ----------
+      if (update.message?.text?.startsWith("/ads ")) {
+        if (!isAdmin(update.message.from.id) || !kv) return new Response("OK");
+        const text = update.message.text.replace(/^\/ads\s+/, "");
+        const r = await broadcast(kv, text, BOT_TOKEN);
+        await callApi("sendMessage", {
+          chat_id: update.message.chat.id,
+          text: `✅ Рассылка завершена.\n\n📨 Доставлено: ${r.delivered}\n❌ Ошибок: ${r.failed}`,
+        }, BOT_TOKEN);
+        return new Response("OK");
+      }
+
+      // ================= КНОПКИ =================
+
+      // ---------- Проверить подписку ----------
       if (update.callback_query?.data === "check") {
         const cq = update.callback_query;
         const subbed = await isSubscribed(cq.from.id);
@@ -126,7 +195,7 @@ export default {
         return new Response("OK");
       }
 
-      // ---------- Остальной код ----------
+      // ---------- Как создать оффер ----------
       if (update.callback_query?.data === "how_to_offer") {
         const cq = update.callback_query;
         await answerCallback(cq.id);
@@ -141,6 +210,7 @@ export default {
         return new Response("OK");
       }
 
+      // ---------- Профиль ----------
       if (update.callback_query?.data === "profile") {
         const cq = update.callback_query;
         const userId = cq.from.id;
@@ -157,6 +227,7 @@ export default {
         return new Response("OK");
       }
 
+      // ---------- Назад ----------
       if (update.callback_query?.data === "back") {
         const cq = update.callback_query;
         await answerCallback(cq.id);
@@ -164,11 +235,9 @@ export default {
         return new Response("OK");
       }
 
-      // ---------- Inline (Создание офферов) ----------
+      // ================= INLINE ОФФЕРЫ =================
       if (update.inline_query) {
         const iq = update.inline_query;
-        
-        // Проверяем подписку и доступ
         if (!(await isSubscribed(iq.from.id)) || !(await hasAccess(iq.from.id))) {
             return new Response("OK"); 
         }
@@ -193,7 +262,7 @@ export default {
         return new Response("OK");
       }
 
-      // ---------- Кнопки Принять / Отклонить ----------
+      // ================= ПРИНЯТЬ / ОТКЛОНИТЬ =================
       if (update.callback_query?.data?.startsWith("acc|") || update.callback_query?.data?.startsWith("dec|")) {
         const cq = update.callback_query;
         const [action, offerId, amount, currencyType, lang] = cq.data.split("|");
@@ -222,49 +291,6 @@ export default {
         } else if (cq.message) {
           try { await callApi("editMessageText", { chat_id: cq.message.chat.id, message_id: cq.message.message_id, text: newText, parse_mode: "HTML", reply_markup: newMarkup, disable_web_page_preview: true }, BOT_TOKEN); } catch (e) {}
         }
-        return new Response("OK");
-      }
-
-      // ---------- Админка ----------
-      if (update.message?.text === "/stats" && isAdmin(update.message.from.id) && kv) {
-        const data = await collectStats(kv);
-        let text = `📊 <b>Статистика</b>\n\n👥 Всего пользователей: ${data.totalUsers}\n👤 С доступом: ${data.accessList.length}\n📦 Офферов: ${data.totalOffers}`;
-        if (data.accessList.length) text += `\n\n📋 <b>С доступом:</b>\n${data.accessList.join("\n")}`;
-        await callApi("sendMessage", { chat_id: update.message.chat.id, text, parse_mode: "HTML" }, BOT_TOKEN);
-        return new Response("OK");
-      }
-
-      if (update.message?.text?.startsWith("/add ") && isAdmin(update.message.from.id) && kv) {
-        const target = update.message.text.split(/\s+/)[1];
-        const r = await addUser(kv, target);
-        await callApi("sendMessage", {
-          chat_id: update.message.chat.id,
-          text: r.ok ? "✅ Доступ выдан." : "⚠️ Пользователь не найден. Пусть сначала нажмёт /start.",
-        }, BOT_TOKEN);
-        if (r.ok && r.id) {
-          try {
-            await callApi("sendMessage", { chat_id: r.id, text: `🎉 <b>Вам выдан доступ к созданию офферов!</b>\n\nНапишите /start, чтобы посмотреть инструкцию.`, parse_mode: "HTML" }, BOT_TOKEN);
-          } catch (e) {}
-        }
-        return new Response("OK");
-      }
-
-      if (update.message?.text?.startsWith("/remove") && isAdmin(update.message.from.id) && kv) {
-        const chatId = update.message.chat.id;
-        const target = update.message.text.split(/\s+/)[1];
-        if (!target) {
-          await callApi("sendMessage", { chat_id: chatId, text: "Формат: /remove <id|@username|all>" }, BOT_TOKEN);
-          return new Response("OK");
-        }
-        await removeUser(kv, target);
-        await callApi("sendMessage", { chat_id: chatId, text: target.toLowerCase() === "all" ? "🗑 Список доступа полностью очищен." : "🗑 Доступ удалён." }, BOT_TOKEN);
-        return new Response("OK");
-      }
-
-      if (update.message?.text?.startsWith("/ads ") && isAdmin(update.message.from.id) && kv) {
-        const text = update.message.text.replace(/^\/ads\s+/, "");
-        const r = await broadcast(kv, text, BOT_TOKEN);
-        await callApi("sendMessage", { chat_id: update.message.chat.id, text: `✅ Рассылка завершена.\n\n📨 Доставлено: ${r.delivered}\n❌ Ошибок: ${r.failed}` }, BOT_TOKEN);
         return new Response("OK");
       }
 
