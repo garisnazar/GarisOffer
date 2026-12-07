@@ -305,6 +305,7 @@ export default {
 // ==================================================================
 // ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
 // ==================================================================
+
 async function collectStats(kv) {
   if (!kv) return { totalUsers: 0, totalOffers: 0, accessList: [] };
   let totalUsers = 0, totalOffers = 0, cursor;
@@ -339,8 +340,11 @@ async function addUser(kv, target) {
   return { ok: true, id: target };
 }
 
+// ПОЧИНЕННАЯ ФУНКЦИЯ УДАЛЕНИЯ
 async function removeUser(kv, target) {
   if (!target) return { ok: false, error: "no target" };
+  
+  // Очистка всех
   if (target.toLowerCase() === "all") {
     const keys = [];
     let cursor;
@@ -352,8 +356,27 @@ async function removeUser(kv, target) {
     for (const k of keys) await kv.delete(k);
     return { ok: true, cleared: keys.length };
   }
-  if (target.startsWith("@")) await kv.delete(`allowed_username:${target.slice(1).toLowerCase()}`);
-  else await kv.delete(`allowed_id:${target}`);
+  
+  // Если удаляем по юзернейму (@username)
+  if (target.startsWith("@")) {
+    const uname = target.slice(1).toLowerCase();
+    // 1. Находим ID этого юзера
+    const id = await kv.get(`username_id:${uname}`);
+    // 2. Удаляем ключ юзернейма
+    await kv.delete(`allowed_username:${uname}`);
+    // 3. Если нашли ID — удаляем и ключ ID (чтобы пропал из /stats)
+    if (id) await kv.delete(`allowed_id:${id}`);
+  } 
+  // Если удаляем по ID (123456789)
+  else {
+    // 1. Удаляем ключ ID
+    await kv.delete(`allowed_id:${target}`);
+    // 2. Находим юзернейм по ID и тоже удаляем, чтобы не было мусора
+    const uname = await kv.get(`user:${target}`);
+    if (uname && uname !== "no_username") {
+      await kv.delete(`allowed_username:${uname.toLowerCase()}`);
+    }
+  }
   return { ok: true };
 }
 
