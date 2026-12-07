@@ -48,25 +48,45 @@ export default {
         } catch (e) {}
       }
 
-      async function showStartMenu(chatId, userId) {
+      // Универсальная функция: создает новое сообщение или редактирует существующее
+      async function showStartMenu(chatId, userId, messageId = null) {
         const access = await hasAccess(userId);
         const buttons = [];
+        
         if (env.WEBAPP_URL) {
           buttons.push([{ text: "🚀 Открыть приложение", web_app: { url: env.WEBAPP_URL } }]);
         }
-        buttons.push([{ text: "👤 Профиль", callback_data: "profile" }]);
+        
+        // Добавляем кнопку "Как создать оффер" только если есть доступ
+        if (access) {
+          buttons.push([
+            { text: "📝 Как создать оффер", callback_data: "how_to_offer" },
+            { text: "👤 Профиль", callback_data: "profile" }
+          ]);
+        } else {
+          buttons.push([{ text: "👤 Профиль", callback_data: "profile" }]);
+        }
 
+        // Короткий текст, если доступ есть
         const text = access
-          ? `✅ <b>У вас есть доступ к созданию офферов!</b>\n\n` +
-            `Напишите в чате:\n<code>@${BOT_USERNAME} [ссылка] [цена] [валюта]</code>\n\n` +
-            `<b>Пример:</b>\n<code>@${BOT_USERNAME} t.me/nft/PrettyPosy-5375 500 stars</code>`
+          ? `✅ <b>У вас есть доступ к созданию офферов!</b>\nВыберите действие в меню ниже:`
           : `🔒 <b>У вас нету доступа</b>\nЧтобы получить — напишите @gwrex`;
 
-        await callApi("sendMessage", {
+        const payload = {
           chat_id: chatId, text, parse_mode: "HTML",
           disable_web_page_preview: true,
           reply_markup: { inline_keyboard: buttons },
-        }, BOT_TOKEN);
+        };
+
+        if (messageId) {
+          // Меняем сообщение (без спама)
+          try {
+            await callApi("editMessageText", { ...payload, message_id: messageId }, BOT_TOKEN);
+          } catch(e) { /* Игнорируем ошибку, если текст не изменился */ }
+        } else {
+          // Отправляем новое (при команде /start)
+          await callApi("sendMessage", payload, BOT_TOKEN);
+        }
       }
 
       // ---------- /start (с обработкой deep-link offer_xxx) ----------
@@ -113,10 +133,25 @@ export default {
         if (!isAdmin(update.message.from.id) || !kv) return new Response("OK");
         const target = update.message.text.split(/\s+/)[1];
         const r = await addUser(kv, target);
+        
         await callApi("sendMessage", {
           chat_id: update.message.chat.id,
           text: r.ok ? "✅ Доступ выдан." : "⚠️ Пользователь не найден. Пусть сначала нажмёт /start.",
         }, BOT_TOKEN);
+
+        // УВЕДОМЛЕНИЕ ПОЛЬЗОВАТЕЛЮ О ВЫДАЧЕ ДОСТУПА
+        if (r.ok && r.id) {
+          try {
+            await callApi("sendMessage", {
+              chat_id: r.id,
+              text: `🎉 <b>Вам выдан доступ к созданию офферов!</b>\n\nНапишите /start, чтобы посмотреть инструкцию.`,
+              parse_mode: "HTML"
+            }, BOT_TOKEN);
+          } catch (e) {
+            console.error("Не удалось уведомить пользователя (возможно, заблокировал бота):", r.id);
+          }
+        }
+
         return new Response("OK", { status: 200 });
       }
 
@@ -151,30 +186,60 @@ export default {
         return new Response("OK", { status: 200 });
       }
 
-      // ---------- Профиль ----------
+      // ---------- Кнопка: Как создать оффер ----------
+      if (update.callback_query?.data === "how_to_offer") {
+        const cq = update.callback_query;
+        await answerCallback(cq.id);
+        
+        try {
+          await callApi("editMessageText", {
+            chat_id: cq.message.chat.id,
+            message_id: cq.message.message_id,
+            text: `📝 <b>Как создать оффер:</b>\n\n` +
+                  `Напишите в любом чате:\n` +
+                  `<code>@${BOT_USERNAME} [ссылка] [цена] [валюта]</code>\n\n` +
+                  `<b>Пример:</b>\n` +
+                  `<code>@${BOT_USERNAME} t.me/nft/PrettyPosy-5375 500 stars</code>`,
+            parse_mode: "HTML",
+            disable_web_page_preview: true,
+            reply_markup: { inline_keyboard: [[{ text: "⬅️ Назад", callback_data: "back" }]] },
+          }, BOT_TOKEN);
+        } catch(e) {}
+        
+        return new Response("OK", { status: 200 });
+      }
+
+      // ---------- Кнопка: Профиль ----------
       if (update.callback_query?.data === "profile") {
         const cq = update.callback_query;
         const userId = cq.from.id;
         const username = cq.from.username || "отсутствует";
         const access = (await hasAccess(userId)) ? "✅ есть" : "❌ нет";
         await answerCallback(cq.id);
-        await callApi("sendMessage", {
-          chat_id: cq.message.chat.id,
-          text: `👤 <b>Профиль</b>\n\n🆔 ID: <code>${userId}</code>\n🔗 Username: @${username}\n🔑 Доступ: ${access}`,
-          parse_mode: "HTML",
-          reply_markup: { inline_keyboard: [[{ text: "⬅️ Назад", callback_data: "back" }]] },
-        }, BOT_TOKEN);
+        
+        try {
+          await callApi("editMessageText", {
+            chat_id: cq.message.chat.id,
+            message_id: cq.message.message_id,
+            text: `👤 <b>Профиль</b>\n\n🆔 ID: <code>${userId}</code>\n🔗 Username: @${username}\n🔑 Доступ: ${access}`,
+            parse_mode: "HTML",
+            reply_markup: { inline_keyboard: [[{ text: "⬅️ Назад", callback_data: "back" }]] },
+          }, BOT_TOKEN);
+        } catch(e) {}
+        
         return new Response("OK", { status: 200 });
       }
 
+      // ---------- Кнопка: Назад ----------
       if (update.callback_query?.data === "back") {
         const cq = update.callback_query;
         await answerCallback(cq.id);
-        await showStartMenu(cq.message.chat.id, cq.from.id);
+        // Передаем ID сообщения, чтобы отредактировать его обратно в меню
+        await showStartMenu(cq.message.chat.id, cq.from.id, cq.message.message_id);
         return new Response("OK", { status: 200 });
       }
 
-      // ---------- Inline-офферы (как было) ----------
+      // ---------- Inline-офферы ----------
       if (update.inline_query) {
         const iq = update.inline_query;
         if (!(await hasAccess(iq.from.id))) return new Response("OK");
@@ -245,13 +310,11 @@ export default {
           } catch (e) {}
         } else if (cq.message) {
           try {
-            await callApi("sendMessage", {
-              chat_id: cq.message.chat.id, text: newText, parse_mode: "HTML",
+            await callApi("editMessageText", {
+              chat_id: cq.message.chat.id, message_id: cq.message.message_id,
+              text: newText, parse_mode: "HTML",
               reply_markup: newMarkup, disable_web_page_preview: true,
             }, BOT_TOKEN);
-            try {
-              await callApi("deleteMessage", { chat_id: cq.message.chat.id, message_id: cq.message.message_id }, BOT_TOKEN);
-            } catch (e) {}
           } catch (e) {}
         }
         return new Response("OK", { status: 200 });
