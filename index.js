@@ -189,7 +189,7 @@ export default {
         const cq = update.callback_query;
         await answerCallback(cq.id, "👀 Смотрите пример ниже", false);
         
-        const demoText = `<b>Пользователь предлагает Вам</b>\n\n<b>500 ⭐ Stars</b> за подарок <a href="https://t.me/nft/PrettyPosy-5375">Pretty Posy #5375</a>`;
+        const demoText = `<b>Пользователь предлагает Вам</b>\n\n<b>500 ⭐ Stars</b> за подарок <a href="https://t.me/nft/plushpepe-1">Plush Pepe #1</a>`;
         
         await callApi("sendMessage", {
           chat_id: cq.message.chat.id,
@@ -215,7 +215,7 @@ export default {
         try {
           await callApi("editMessageText", {
             chat_id: cq.message.chat.id, message_id: cq.message.message_id,
-            text: `📝 <b>Как создать оффер:</b>\n\nНапишите в любом чате:\n<code>@${BOT_USERNAME} [подарок] [цена] [валюта] [язык]</code>\n\n<b>Пример:</b>\n<code>@${BOT_USERNAME} t.me/nft/PrettyPosy-5375 500 stars ru</code>`,
+            text: `📝 <b>Как создать оффер:</b>\n\nНапишите в любом чате:\n<code>@${BOT_USERNAME} [подарок] [цена] [валюта] [язык]</code>\n\n<b>Пример:</b>\n<code>@${BOT_USERNAME} t.me/nft/plushpepe-1 500 stars ru</code>`,
             parse_mode: "HTML", disable_web_page_preview: true,
             reply_markup: { inline_keyboard: [[{ text: "⬅️ Назад", callback_data: "back" }]] },
           }, BOT_TOKEN);
@@ -300,7 +300,7 @@ export default {
         if (!query) {
           await callApi("answerInlineQuery", {
             inline_query_id: iq.id,
-            results: [{ type: "article", id: "step1", title: "🎁 Шаг 1: Введите подарок", description: "Например: t.me/nft/PrettyPosy-5375", input_message_content: { message_text: "Шаг 1: Введите подарок" } }],
+            results: [{ type: "article", id: "step1", title: "🎁 Шаг 1: Введите подарок", description: "Например: t.me/nft/plushpepe-1 или просто plushpepe-1", input_message_content: { message_text: "Шаг 1: Введите подарок" } }],
             cache_time: 0,
           }, BOT_TOKEN);
           return new Response("OK");
@@ -371,12 +371,11 @@ export default {
         
         const isDemo = offerId === "demo_123";
         
-        let finalUrl = "https://t.me/gwrex"; // дефолт
+        let finalUrl = "https://t.me/gwrex";
         if (!isDemo && kv) {
           const saved = await kv.get(`offer:${offerId}`);
           if (saved) {
              const offer = JSON.parse(saved);
-             // Ссылка ведет на страницу подарка с указанием юзернейма того, кто кинул оффер
              finalUrl = offer.giftLink + (offer.senderUsername ? `?startapp=${offer.senderUsername}` : "");
           }
         }
@@ -566,7 +565,6 @@ function buildOfferFromQuery(iq) {
   else if (currencyStr.includes("rub") || currencyStr.includes("руб")) { currencyType = "rub"; cur = "₽ Rub"; }
 
   const targetReceiver = iq.from.username || "gwrex";
-  // Сохраняем юзернейм того, кто кинул оффер
   const senderUsername = iq.from.username || "gwrex";
 
   const L = (ru, en, cn, ar) => lang === "en" ? en : lang === "cn" ? cn : lang === "ar" ? ar : ru;
