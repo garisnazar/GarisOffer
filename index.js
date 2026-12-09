@@ -19,12 +19,14 @@ export default {
       const update = await request.json();
       const isAdmin = (userId) => userId === ADMIN_ID;
 
+      // Проверка доступа
       async function hasAccess(userId) {
         if (isAdmin(userId)) return true;
         if (!kv) return false;
         return Boolean(await kv.get(`allowed_id:${userId}`));
       }
 
+      // Проверка подписки на канал
       async function isSubscribed(userId) {
         if (isAdmin(userId)) return true;
         try {
@@ -186,7 +188,7 @@ export default {
         return new Response("OK");
       }
 
-      // ---------- Демонстрация оффера (Интерактивная) ----------
+      // ---------- Демонстрация оффера ----------
       if (update.callback_query?.data === "show_demo") {
         const cq = update.callback_query;
         await answerCallback(cq.id, "👀 Смотрите пример ниже", false);
@@ -224,12 +226,21 @@ export default {
         return new Response("OK");
       }
 
-      // ---------- Профиль (с кнопкой Парсеры) ----------
+      // ---------- Профиль (с кнопкой Парсеры только для тех, у кого есть доступ) ----------
       if (update.callback_query?.data === "profile") {
         const cq = update.callback_query;
         const userId = cq.from.id;
-        const access = (await hasAccess(userId)) ? "✅ есть" : "❌ нет";
+        const hasAcc = await hasAccess(userId);
+        const access = hasAcc ? "✅ есть" : "❌ нет";
+        
         await answerCallback(cq.id);
+
+        const buttons = [];
+        if (hasAcc) {
+          buttons.push([{ text: "📦 Парсеры", callback_data: "parsers_menu" }]);
+        }
+        buttons.push([{ text: "⬅️ Назад", callback_data: "back" }]);
+
         try {
           await callApi("editMessageText", {
             chat_id: cq.message.chat.id, message_id: cq.message.message_id,
@@ -240,12 +251,7 @@ export default {
                   `💡 <b>Что такое «Фейк офферы»?</b>\n` +
                   `Это интерактивные сообщения с кнопками «Принять» и «Отклонить». Они выглядят как настоящие сделки, но <b>не списывают</b> реальные звезды или подарки. Используются для розыгрышей, мемов, шуток над друзьями или демонстрации интерфейса.`,
             parse_mode: "HTML",
-            reply_markup: { 
-              inline_keyboard: [
-                [{ text: "📦 Парсеры", callback_data: "parsers_menu" }],
-                [{ text: "⬅️ Назад", callback_data: "back" }]
-              ] 
-            },
+            reply_markup: { inline_keyboard: buttons },
           }, BOT_TOKEN);
         } catch(e) {}
         return new Response("OK");
@@ -254,6 +260,12 @@ export default {
       // ---------- Меню Парсеров ----------
       if (update.callback_query?.data === "parsers_menu") {
         const cq = update.callback_query;
+        
+        if (!(await hasAccess(cq.from.id))) {
+           await answerCallback(cq.id, "❌ У вас нет доступа", true);
+           return new Response("OK");
+        }
+
         await answerCallback(cq.id);
         try {
           await callApi("editMessageText", {
