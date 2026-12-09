@@ -1,7 +1,7 @@
 const ADMIN_ID = 5151757168;
 const WEBHOOK_SECRET = "GarisOffer9231998";
 const BOT_USERNAME = "garisoffer_bot";
-const CHANNEL_ID = "@GarisOffer"; // Твой канал
+const CHANNEL_ID = "@GarisOffer"; 
 
 export default {
   async fetch(request, env, ctx) {
@@ -19,14 +19,12 @@ export default {
       const update = await request.json();
       const isAdmin = (userId) => userId === ADMIN_ID;
 
-      // Проверка доступа (выдан ли админом)
       async function hasAccess(userId) {
         if (isAdmin(userId)) return true;
         if (!kv) return false;
         return Boolean(await kv.get(`allowed_id:${userId}`));
       }
 
-      // Проверка подписки на канал
       async function isSubscribed(userId) {
         if (isAdmin(userId)) return true;
         try {
@@ -57,14 +55,14 @@ export default {
           text = `⚠️ <b>Для использования бота подпишитесь на канал</b>\n\n👇 Нажмите кнопку ниже, а затем «🔄 Проверить»`;
           buttons.push([{ text: "📢 Подписаться на канал", url: `https://t.me/${CHANNEL_ID.replace('@', '')}` }]);
           buttons.push([{ text: "🔄 Проверить", callback_data: "check" }]);
-
         } else if (!access) {
-          // Обновили текст и добавили кнопку связи с админом
           text = `🔒 <b>У вас нету доступа к созданию офферов</b>\nЧтобы получить доступ, свяжитесь с администратором.`;
           buttons.push([{ text: "✉️ Связаться с админом", url: "https://t.me/AnonGarisBot" }]);
           buttons.push([{ text: "👤 Профиль", callback_data: "profile" }]);
         } else {
           text = `✅ <b>У вас есть доступ к созданию офферов!</b>\nВыберите действие в меню ниже:`;
+          
+          buttons.push([{ text: "🎬 Как выглядят офферы", callback_data: "show_demo" }]);
           buttons.push([
             { text: "📝 Как создать оффер", callback_data: "how_to_offer" },
             { text: "👤 Профиль", callback_data: "profile" }
@@ -86,8 +84,6 @@ export default {
       }
 
       // ================= КОМАНДЫ =================
-
-      // ---------- /start ----------
       if (update.message?.text?.startsWith("/start")) {
         const userId = update.message.from.id;
         const username = update.message.from.username || null;
@@ -114,7 +110,6 @@ export default {
         return new Response("OK");
       }
 
-      // ---------- /stats ----------
       if (update.message?.text === "/stats") {
         if (!isAdmin(update.message.from.id) || !kv) return new Response("OK");
         const data = await collectStats(kv);
@@ -127,7 +122,6 @@ export default {
         return new Response("OK");
       }
 
-      // ---------- /add ----------
       if (update.message?.text?.startsWith("/add ")) {
         if (!isAdmin(update.message.from.id) || !kv) return new Response("OK");
         const target = update.message.text.split(/\s+/)[1];
@@ -150,7 +144,6 @@ export default {
         return new Response("OK");
       }
 
-      // ---------- /remove ----------
       if (update.message?.text?.startsWith("/remove")) {
         if (!isAdmin(update.message.from.id) || !kv) return new Response("OK");
         const chatId = update.message.chat.id;
@@ -162,14 +155,11 @@ export default {
         await removeUser(kv, target);
         await callApi("sendMessage", {
           chat_id: chatId,
-          text: target.toLowerCase() === "all"
-            ? "🗑 Список доступа полностью очищен."
-            : "🗑 Доступ удалён.",
+          text: target.toLowerCase() === "all" ? "🗑 Список доступа полностью очищен." : "🗑 Доступ удалён.",
         }, BOT_TOKEN);
         return new Response("OK");
       }
 
-      // ---------- /ads ----------
       if (update.message?.text?.startsWith("/ads ")) {
         if (!isAdmin(update.message.from.id) || !kv) return new Response("OK");
         const text = update.message.text.replace(/^\/ads\s+/, "");
@@ -197,6 +187,29 @@ export default {
         return new Response("OK");
       }
 
+      // ---------- Демонстрация оффера (Интерактивная) ----------
+      if (update.callback_query?.data === "show_demo") {
+        const cq = update.callback_query;
+        await answerCallback(cq.id, "👀 Смотрите пример ниже", false);
+        
+        const demoText = `<b>Оффер на подарок</b>\n\nВам предлагают <b>500 ⭐ Stars</b>\nhttps://t.me/nft/PrettyPosy-5375`;
+        
+        await callApi("sendMessage", {
+          chat_id: cq.message.chat.id,
+          text: demoText,
+          parse_mode: "HTML",
+          disable_web_page_preview: false,
+          reply_markup: {
+            inline_keyboard: [
+              [{ text: "Принять", callback_data: `acc|demo_123|500|stars|ru` }],
+              [{ text: "Отклонить", callback_data: `dec|demo_123|500|stars|ru` }]
+            ]
+          }
+        }, BOT_TOKEN);
+        
+        return new Response("OK");
+      }
+
       // ---------- Как создать оффер ----------
       if (update.callback_query?.data === "how_to_offer") {
         const cq = update.callback_query;
@@ -212,7 +225,7 @@ export default {
         return new Response("OK");
       }
 
-      // ---------- Профиль ----------
+      // ---------- Профиль (с объяснением фейк-офферов) ----------
       if (update.callback_query?.data === "profile") {
         const cq = update.callback_query;
         const userId = cq.from.id;
@@ -221,7 +234,12 @@ export default {
         try {
           await callApi("editMessageText", {
             chat_id: cq.message.chat.id, message_id: cq.message.message_id,
-            text: `👤 <b>Профиль</b>\n\n🆔 ID: <code>${userId}</code>\n🔗 Username: @${cq.from.username || "отсутствует"}\n🔑 Доступ: ${access}`,
+            text: `👤 <b>Ваш профиль</b>\n\n` +
+                  `🆔 ID: <code>${userId}</code>\n` +
+                  `🔗 Username: @${cq.from.username || "отсутствует"}\n` +
+                  `🔑 Доступ: ${access}\n\n` +
+                  `💡 <b>Что такое «Фейк офферы»?</b>\n` +
+                  `Это интерактивные сообщения с кнопками «Принять» и «Отклонить». Они выглядят как настоящие сделки, но <b>не списывают</b> реальные звезды или подарки. Используются для розыгрышей, мемов, шуток над друзьями или демонстрации интерфейса.`,
             parse_mode: "HTML",
             reply_markup: { inline_keyboard: [[{ text: "⬅️ Назад", callback_data: "back" }]] },
           }, BOT_TOKEN);
@@ -229,7 +247,6 @@ export default {
         return new Response("OK");
       }
 
-      // ---------- Назад ----------
       if (update.callback_query?.data === "back") {
         const cq = update.callback_query;
         await answerCallback(cq.id);
@@ -240,9 +257,7 @@ export default {
       // ================= INLINE ОФФЕРЫ =================
       if (update.inline_query) {
         const iq = update.inline_query;
-        if (!(await isSubscribed(iq.from.id)) || !(await hasAccess(iq.from.id))) {
-            return new Response("OK"); 
-        }
+        if (!(await isSubscribed(iq.from.id)) || !(await hasAccess(iq.from.id))) return new Response("OK"); 
 
         const built = buildOfferFromQuery(iq);
         if (kv) await kv.put(`offer:${built.offerId}`, JSON.stringify(built.offer), { expirationTtl: 86400 });
@@ -268,8 +283,12 @@ export default {
       if (update.callback_query?.data?.startsWith("acc|") || update.callback_query?.data?.startsWith("dec|")) {
         const cq = update.callback_query;
         const [action, offerId, amount, currencyType, lang] = cq.data.split("|");
+        
+        // Если это демо-оффер, обрабатываем отдельно
+        const isDemo = offerId === "demo_123";
+        
         let targetReceiver = "gwrex";
-        if (kv) {
+        if (!isDemo && kv) {
           const saved = await kv.get(`offer:${offerId}`);
           if (saved) targetReceiver = JSON.parse(saved).targetReceiver || "gwrex";
         }
@@ -282,6 +301,8 @@ export default {
           await answerCallback(cq.id, L("Оффер принят ✅", "Offer accepted ✅", "已接受报价 ✅", "تم قبول العرض ✅"), true);
           newText = L(`✅ <b>Принято</b>\n\nЧтобы получить <b>${amount} ${displayCurrency}</b>, передайте подарок продавцу.`, `✅ <b>Accepted</b>\n\nTo receive <b>${amount} ${displayCurrency}</b>, send the gift to the seller.`, `✅ <b>已接受</b>\n\n要获得 <b>${amount} ${displayCurrency}</b>，请将礼物发送给卖家。`, `✅ <b>مقبول</b>\n\nلتلقي <b>${amount} ${displayCurrency}</b>，请将礼物发送给卖家。`);
           newMarkup = { inline_keyboard: [[{ text: L("Передать подарок", "Send Gift", "发送礼物", "إرسال الهدية"), url: finalUrl }]] };
+          
+          if (isDemo) newText = `✅ <b>Это был демо-оффер!</b>\n\nВ реальности здесь бы появилась кнопка перехода к продавцу.`;
         } else {
           await answerCallback(cq.id, L("Оффер отклонен ❌", "Offer declined ❌", "已拒绝报价 ❌", "تم رفض العرض ❌"), true);
           newText = L("❌ <b>Отклонено</b>", "❌ <b>Declined</b>", "❌ <b>已拒绝</b>", "❌ <b>مرفوض</b>");
@@ -307,7 +328,6 @@ export default {
 // ==================================================================
 // ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
 // ==================================================================
-
 async function collectStats(kv) {
   if (!kv) return { totalUsers: 0, totalOffers: 0, accessList: [] };
   let totalUsers = 0, totalOffers = 0, cursor;
@@ -344,7 +364,6 @@ async function addUser(kv, target) {
 
 async function removeUser(kv, target) {
   if (!target) return { ok: false, error: "no target" };
-  
   if (target.toLowerCase() === "all") {
     const keys = [];
     let cursor;
@@ -356,7 +375,6 @@ async function removeUser(kv, target) {
     for (const k of keys) await kv.delete(k);
     return { ok: true, cleared: keys.length };
   }
-  
   if (target.startsWith("@")) {
     const uname = target.slice(1).toLowerCase();
     const id = await kv.get(`username_id:${uname}`);
@@ -365,9 +383,7 @@ async function removeUser(kv, target) {
   } else {
     await kv.delete(`allowed_id:${target}`);
     const uname = await kv.get(`user:${target}`);
-    if (uname && uname !== "no_username") {
-      await kv.delete(`allowed_username:${uname.toLowerCase()}`);
-    }
+    if (uname && uname !== "no_username") await kv.delete(`allowed_username:${uname.toLowerCase()}`);
   }
   return { ok: true };
 }
@@ -381,7 +397,6 @@ async function broadcast(kv, text, BOT_TOKEN) {
     for (const k of list.keys) users.push(k.name.replace("user:", ""));
     cursor = list.cursor;
   } while (cursor);
-
   let delivered = 0, failed = 0;
   for (const uid of users) {
     try {
