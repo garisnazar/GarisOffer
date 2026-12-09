@@ -198,8 +198,10 @@ export default {
           disable_web_page_preview: false,
           reply_markup: {
             inline_keyboard: [
-              [{ text: "Принять", callback_data: `acc|demo_123|500|stars|ru` }],
-              [{ text: "Отклонить", callback_data: `dec|demo_123|500|stars|ru` }]
+              [
+                { text: "Принять", callback_data: `acc|demo_123|500|stars|ru` },
+                { text: "Отклонить", callback_data: `dec|demo_123|500|stars|ru` }
+              ]
             ]
           }
         }, BOT_TOKEN);
@@ -213,7 +215,7 @@ export default {
         try {
           await callApi("editMessageText", {
             chat_id: cq.message.chat.id, message_id: cq.message.message_id,
-            text: `📝 <b>Как создать оффер:</b>\n\nНапишите в любом чате:\n<code>@${BOT_USERNAME} [подарок] [цена] [валюта]</code>\n\n<b>Пример:</b>\n<code>@${BOT_USERNAME} t.me/nft/PrettyPosy-5375 500 stars</code>`,
+            text: `📝 <b>Как создать оффер:</b>\n\nНапишите в любом чате:\n<code>@${BOT_USERNAME} [подарок] [цена] [валюта] [язык]</code>\n\n<b>Пример:</b>\n<code>@${BOT_USERNAME} t.me/nft/PrettyPosy-5375 500 stars ru</code>`,
             parse_mode: "HTML", disable_web_page_preview: true,
             reply_markup: { inline_keyboard: [[{ text: "⬅️ Назад", callback_data: "back" }]] },
           }, BOT_TOKEN);
@@ -295,16 +297,10 @@ export default {
 
         const query = iq.query.trim();
         
-        // ШАГ 1: Пустой запрос - просим подарок
         if (!query) {
           await callApi("answerInlineQuery", {
             inline_query_id: iq.id,
-            results: [{
-              type: "article", id: "step1",
-              title: "🎁 Шаг 1: Введите подарок",
-              description: "Например: t.me/nft/PrettyPosy-5375 или просто PrettyPosy-5375",
-              input_message_content: { message_text: "Шаг 1: Введите подарок" }
-            }],
+            results: [{ type: "article", id: "step1", title: "🎁 Шаг 1: Введите подарок", description: "Например: t.me/nft/PrettyPosy-5375", input_message_content: { message_text: "Шаг 1: Введите подарок" } }],
             cache_time: 0,
           }, BOT_TOKEN);
           return new Response("OK");
@@ -312,52 +308,33 @@ export default {
 
         const parts = query.split(/\s+/);
         
-        // ШАГ 2: Введен подарок - просим цену
         if (parts.length === 1) {
           await callApi("answerInlineQuery", {
             inline_query_id: iq.id,
-            results: [{
-              type: "article", id: "step2",
-              title: "💰 Шаг 2: Введите цену",
-              description: `Подарок: ${parts[0]}. Теперь добавьте цену (например: ${query} 500)`,
-              input_message_content: { message_text: "Шаг 2: Введите цену" }
-            }],
+            results: [{ type: "article", id: "step2", title: "💰 Шаг 2: Введите цену", description: `Подарок: ${parts[0]}. Теперь добавьте цену (например: ${query} 500)`, input_message_content: { message_text: "Шаг 2: Введите цену" } }],
             cache_time: 0,
           }, BOT_TOKEN);
           return new Response("OK");
         }
 
-        // ШАГ 3: Введена цена - просим валюту
         if (parts.length === 2) {
           await callApi("answerInlineQuery", {
             inline_query_id: iq.id,
-            results: [{
-              type: "article", id: "step3",
-              title: "💎 Шаг 3: Введите валюту",
-              description: `Подарок: ${parts[0]}, Цена: ${parts[1]}. Добавьте валюту (stars, gram, rub)`,
-              input_message_content: { message_text: "Шаг 3: Введите валюту" }
-            }],
+            results: [{ type: "article", id: "step3", title: "💎 Шаг 3: Введите валюту", description: `Подарок: ${parts[0]}, Цена: ${parts[1]}. Добавьте валюту (stars, gram, rub)`, input_message_content: { message_text: "Шаг 3: Введите валюту" } }],
             cache_time: 0,
           }, BOT_TOKEN);
           return new Response("OK");
         }
 
-        // ШАГ 4: Введена валюта - просим язык
         if (parts.length === 3) {
           await callApi("answerInlineQuery", {
             inline_query_id: iq.id,
-            results: [{
-              type: "article", id: "step4",
-              title: "🌐 Шаг 4: Введите язык",
-              description: `Все данные есть. Добавьте язык (ru, en, cn, ar). Пример: ${query} ru`,
-              input_message_content: { message_text: "Шаг 4: Введите язык" }
-            }],
+            results: [{ type: "article", id: "step4", title: "🌐 Шаг 4: Введите язык", description: `Все данные есть. Добавьте язык (ru, en, cn, ar). Пример: ${query} ru`, input_message_content: { message_text: "Шаг 4: Введите язык" } }],
             cache_time: 0,
           }, BOT_TOKEN);
           return new Response("OK");
         }
 
-        // ШАГ 5: Всё введено — генерируем красивый оффер
         const built = buildOfferFromQuery(iq);
         if (kv) await kv.put(`offer:${built.offerId}`, JSON.stringify(built.offer), { expirationTtl: 86400 });
 
@@ -371,12 +348,14 @@ export default {
             input_message_content: { 
               message_text: built.text, 
               parse_mode: "HTML",
-              disable_web_page_preview: false // ВКЛЮЧАЕМ ПРЕВЬЮ (КАРТИНКУ) ПОДАРКА
+              disable_web_page_preview: false
             },
             reply_markup: {
               inline_keyboard: [
-                [{ text: built.btnAccept, callback_data: `acc|${built.offerId}|${built.offer.amount}|${built.offer.currencyType}|${built.offer.lang}` }],
-                [{ text: built.btnDecline, callback_data: `dec|${built.offerId}|${built.offer.amount}|${built.offer.currencyType}|${built.offer.lang}` }],
+                [
+                  { text: built.btnAccept, callback_data: `acc|${built.offerId}|${built.offer.amount}|${built.offer.currencyType}|${built.offer.lang}` },
+                  { text: built.btnDecline, callback_data: `dec|${built.offerId}|${built.offer.amount}|${built.offer.currencyType}|${built.offer.lang}` }
+                ]
               ],
             },
           }],
@@ -392,12 +371,13 @@ export default {
         
         const isDemo = offerId === "demo_123";
         
-        let finalUrl = "https://t.me/gwrex";
+        let finalUrl = "https://t.me/gwrex"; // дефолт
         if (!isDemo && kv) {
           const saved = await kv.get(`offer:${offerId}`);
           if (saved) {
              const offer = JSON.parse(saved);
-             finalUrl = offer.giftLink || "https://t.me/gwrex"; 
+             // Ссылка ведет на страницу подарка с указанием юзернейма того, кто кинул оффер
+             finalUrl = offer.giftLink + (offer.senderUsername ? `?startapp=${offer.senderUsername}` : "");
           }
         }
         
@@ -528,7 +508,6 @@ async function sendOfferMessage(chatId, offerId, offer, BOT_TOKEN) {
   const { amount, currencyType, giftLink, lang } = offer;
   const cur = currencyType === "gram" ? "💎 Gram" : currencyType === "rub" ? "₽ Rub" : "⭐ Stars";
   
-  // Извлекаем красивое название подарка из ссылки (например, PrettyPosy-5375 -> Pretty Posy #5375)
   let giftName = "Подарок";
   const match = giftLink.match(/nft\/([A-Za-z0-9_-]+)/);
   if (match) {
@@ -537,7 +516,6 @@ async function sendOfferMessage(chatId, offerId, offer, BOT_TOKEN) {
 
   const L = (ru, en, cn, ar) => lang === "en" ? en : lang === "cn" ? cn : lang === "ar" ? ar : ru;
   
-  // Форматируем текст так, чтобы Telegram подтянул красивую картинку (disable_web_page_preview: false)
   const text = L(
     `<b>Пользователь предлагает Вам</b>\n\n<b>${amount} ${cur}</b> за подарок <a href="${giftLink}">${giftName}</a>`, 
     `<b>User offers you</b>\n\n<b>${amount} ${cur}</b> for gift <a href="${giftLink}">${giftName}</a>`,
@@ -549,18 +527,19 @@ async function sendOfferMessage(chatId, offerId, offer, BOT_TOKEN) {
     chat_id: chatId, 
     text, 
     parse_mode: "HTML", 
-    disable_web_page_preview: false, // ВКЛЮЧАЕМ КАРТИНКУ ПОДАРКА
+    disable_web_page_preview: false, 
     reply_markup: { 
       inline_keyboard: [
-        [{ text: L("Принять", "Accept", "接受", "قبول"), callback_data: `acc|${offerId}|${amount}|${currencyType}|${lang}` }], 
-        [{ text: L("Отклонить", "Decline", "拒绝", "رفض"), callback_data: `dec|${offerId}|${amount}|${currencyType}|${lang}` }]
+        [
+          { text: L("Принять", "Accept", "接受", "قبول"), callback_data: `acc|${offerId}|${amount}|${currencyType}|${lang}` },
+          { text: L("Отклонить", "Decline", "拒绝", "رفض"), callback_data: `dec|${offerId}|${amount}|${currencyType}|${lang}` }
+        ]
       ] 
     } 
   }, BOT_TOKEN);
 }
 
 function buildOfferFromQuery(iq) {
-  // Разбиваем введенный текст на составляющие
   const parts = iq.query.trim().split(/\s+/);
   
   const rawGift = parts[0] || "";
@@ -568,7 +547,6 @@ function buildOfferFromQuery(iq) {
   const currencyStr = (parts[2] || "stars").toLowerCase();
   const lang = (parts[3] || "ru").toLowerCase();
 
-  // Формируем красивую ссылку
   let giftLink = "";
   if (rawGift) {
     let link = rawGift.replace(/^https?:\/\//, "");
@@ -576,31 +554,35 @@ function buildOfferFromQuery(iq) {
     giftLink = "https://" + link;
   }
   
-  // Красивое название подарка
   let giftName = "Подарок";
   const match = giftLink.match(/nft\/([A-Za-z0-9_-]+)/);
   if (match) {
     giftName = match[1].replace(/-/g, " #").replace(/([a-z])([A-Z])/g, '$1 $2');
   }
 
-  // Определяем валюту
   let currencyType = "stars"; 
   let cur = "⭐ Stars";
   if (currencyStr.includes("gram") || currencyStr.includes("ton")) { currencyType = "gram"; cur = "💎 Gram"; }
   else if (currencyStr.includes("rub") || currencyStr.includes("руб")) { currencyType = "rub"; cur = "₽ Rub"; }
 
   const targetReceiver = iq.from.username || "gwrex";
-  const L = (ru, en) => lang === "en" ? en : ru;
+  // Сохраняем юзернейм того, кто кинул оффер
+  const senderUsername = iq.from.username || "gwrex";
+
+  const L = (ru, en, cn, ar) => lang === "en" ? en : lang === "cn" ? cn : lang === "ar" ? ar : ru;
   
   return {
     offerId: Math.random().toString(36).substring(2, 10),
     text: L(
       `<b>Пользователь предлагает Вам</b>\n\n<b>${amount} ${cur}</b> за подарок <a href="${giftLink}">${giftName}</a>`, 
-      `<b>User offers you</b>\n\n<b>${amount} ${cur}</b> for gift <a href="${giftLink}">${giftName}</a>`
+      `<b>User offers you</b>\n\n<b>${amount} ${cur}</b> for gift <a href="${giftLink}">${giftName}</a>`,
+      `<b>用户向您提供</b>\n\n<b>${amount} ${cur}</b> 换取礼物 <a href="${giftLink}">${giftName}</a>`,
+      `<b>المستخدم يعرض عليك</b>\n\n<b>${amount} ${cur}</b> مقابل هدية <a href="${giftLink}">${giftName}</a>`
     ),
-    title: L(`Оффер: ${amount} ${cur}`, `Offer: ${amount} ${cur}`),
+    title: L(`Оффер: ${amount} ${cur}`, `Offer: ${amount} ${cur}`, `报价: ${amount} ${cur}`, `عرض: ${amount} ${cur}`),
     description: `За подарок: ${giftName}`,
-    btnAccept: L("Принять", "Accept"), btnDecline: L("Отклонить", "Decline"),
-    offer: { amount, currencyType, giftLink, lang, targetReceiver },
+    btnAccept: L("Принять", "Accept", "接受", "قبول"), 
+    btnDecline: L("Отклонить", "Decline", "拒绝", "رفض"),
+    offer: { amount, currencyType, giftLink, lang, targetReceiver, senderUsername },
   };
 }
