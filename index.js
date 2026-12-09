@@ -19,14 +19,12 @@ export default {
       const update = await request.json();
       const isAdmin = (userId) => userId === ADMIN_ID;
 
-      // Проверка доступа
       async function hasAccess(userId) {
         if (isAdmin(userId)) return true;
         if (!kv) return false;
         return Boolean(await kv.get(`allowed_id:${userId}`));
       }
 
-      // Проверка подписки на канал
       async function isSubscribed(userId) {
         if (isAdmin(userId)) return true;
         try {
@@ -226,7 +224,7 @@ export default {
         return new Response("OK");
       }
 
-      // ---------- Профиль (с кнопкой Парсеры только для тех, у кого есть доступ) ----------
+      // ---------- Профиль ----------
       if (update.callback_query?.data === "profile") {
         const cq = update.callback_query;
         const userId = cq.from.id;
@@ -328,19 +326,25 @@ export default {
         
         const isDemo = offerId === "demo_123";
         
-        let targetReceiver = "gwrex";
+        // ТУТ МЫ БЕРЕМ ССЫЛКУ НА ПОДАРОК ИЗ БАЗЫ
+        let finalUrl = "https://t.me/gwrex"; // Ссылка по умолчанию (если что-то пойдет не так)
         if (!isDemo && kv) {
           const saved = await kv.get(`offer:${offerId}`);
-          if (saved) targetReceiver = JSON.parse(saved).targetReceiver || "gwrex";
+          if (saved) {
+             const offer = JSON.parse(saved);
+             finalUrl = offer.giftLink || "https://t.me/gwrex"; 
+          }
         }
+        
         const displayCurrency = currencyType === "gram" ? "💎 Gram" : currencyType === "rub" ? "₽ Rub" : "⭐ Stars";
-        const finalUrl = "https://t.me/" + targetReceiver;
         const L = (ru, en, cn, ar) => lang === "en" ? en : lang === "cn" ? cn : lang === "ar" ? ar : ru;
 
         let newText, newMarkup;
         if (action === "acc") {
           await answerCallback(cq.id, L("Оффер принят ✅", "Offer accepted ✅", "已接受报价 ✅", "تم قبول العرض ✅"), true);
           newText = L(`✅ <b>Принято</b>\n\nЧтобы получить <b>${amount} ${displayCurrency}</b>, передайте подарок продавцу.`, `✅ <b>Accepted</b>\n\nTo receive <b>${amount} ${displayCurrency}</b>, send the gift to the seller.`, `✅ <b>已接受</b>\n\n要获得 <b>${amount} ${displayCurrency}</b>，请将礼物发送给卖家。`, `✅ <b>مقبول</b>\n\nلتلقي <b>${amount} ${displayCurrency}</b>，请将礼物发送给卖家。`);
+          
+          // КНОПКА ВЕДЕТ ТЕПЕРЬ НА САМ ПОДАРОК
           newMarkup = { inline_keyboard: [[{ text: L("Передать подарок", "Send Gift", "发送礼物", "إرسال الهدية"), url: finalUrl }]] };
           
           if (isDemo) newText = `✅ <b>Это был демо-оффер!</b>\n\nВ реальности здесь бы появилась кнопка перехода к продавцу.`;
