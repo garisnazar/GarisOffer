@@ -61,7 +61,6 @@ export default {
           buttons.push([{ text: "👤 Профиль", callback_data: "profile" }]);
         } else {
           text = `✅ <b>У вас есть доступ к созданию офферов!</b>\nВыберите действие в меню ниже:`;
-          
           buttons.push([{ text: "🎬 Как выглядят офферы", callback_data: "show_demo" }]);
           buttons.push([
             { text: "📝 Как создать оффер", callback_data: "how_to_offer" },
@@ -225,7 +224,7 @@ export default {
         return new Response("OK");
       }
 
-      // ---------- Профиль (с объяснением фейк-офферов) ----------
+      // ---------- Профиль (с кнопкой Парсеры) ----------
       if (update.callback_query?.data === "profile") {
         const cq = update.callback_query;
         const userId = cq.from.id;
@@ -239,14 +238,45 @@ export default {
                   `🔗 Username: @${cq.from.username || "отсутствует"}\n` +
                   `🔑 Доступ: ${access}\n\n` +
                   `💡 <b>Что такое «Фейк офферы»?</b>\n` +
-                  `Это интерактивные сообщения с кнопками «Принять» и «Отклонить». Они выглядят как настоящие сделки, но <b>не списывают</b> реальные звезды для того кто их кидает. Мамонты соглашаются и передают НФТ вам.`,
+                  `Это интерактивные сообщения с кнопками «Принять» и «Отклонить». Они выглядят как настоящие сделки, но <b>не списывают</b> реальные звезды или подарки. Используются для розыгрышей, мемов, шуток над друзьями или демонстрации интерфейса.`,
             parse_mode: "HTML",
-            reply_markup: { inline_keyboard: [[{ text: "⬅️ Назад", callback_data: "back" }]] },
+            reply_markup: { 
+              inline_keyboard: [
+                [{ text: "📦 Парсеры", callback_data: "parsers_menu" }],
+                [{ text: "⬅️ Назад", callback_data: "back" }]
+              ] 
+            },
           }, BOT_TOKEN);
         } catch(e) {}
         return new Response("OK");
       }
 
+      // ---------- Меню Парсеров ----------
+      if (update.callback_query?.data === "parsers_menu") {
+        const cq = update.callback_query;
+        await answerCallback(cq.id);
+        try {
+          await callApi("editMessageText", {
+            chat_id: cq.message.chat.id, message_id: cq.message.message_id,
+            text: `📦 <b>Парсеры подарков</b>\n\n` +
+                  `Выберите парсер ниже, чтобы найти нужные NFT или подарки для офферов:\n\n` +
+                  `🥇 <b>Парсер №1 (Лучший)</b> — <a href="https://t.me/uzhunterssbot?start=ref_5151757168">uzhunterssbot</a>\n` +
+                  `🥈 <b>Парсер №2</b> — <a href="https://t.me/GiftTracckk_bot">GiftTracckk_bot</a>`,
+            parse_mode: "HTML",
+            disable_web_page_preview: true,
+            reply_markup: { 
+              inline_keyboard: [
+                [{ text: "🥇 Парсер №1 (Лучший)", url: "https://t.me/uzhunterssbot?start=ref_5151757168" }],
+                [{ text: "🥈 Парсер №2", url: "https://t.me/GiftTracckk_bot" }],
+                [{ text: "⬅️ Назад", callback_data: "profile" }]
+              ] 
+            },
+          }, BOT_TOKEN);
+        } catch(e) {}
+        return new Response("OK");
+      }
+
+      // ---------- Назад ----------
       if (update.callback_query?.data === "back") {
         const cq = update.callback_query;
         await answerCallback(cq.id);
@@ -284,7 +314,6 @@ export default {
         const cq = update.callback_query;
         const [action, offerId, amount, currencyType, lang] = cq.data.split("|");
         
-        // Если это демо-оффер, обрабатываем отдельно
         const isDemo = offerId === "demo_123";
         
         let targetReceiver = "gwrex";
