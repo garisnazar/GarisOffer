@@ -2,7 +2,7 @@ const ADMIN_ID = 5151757168;
 const WEBHOOK_SECRET = "GarisOffer9231998";
 const BOT_USERNAME = "garisoffer_bot";
 const PUBLIC_CHANNEL_1 = "@GarisOffer";
-const PUBLIC_CHANNEL_2 = "@GariKanal";
+const PUBLIC_CHANNEL_2 = "@GarisKanal";
 const RELAYER_USERNAME = "GarisOfferStars";
 const VIP_PRICE_STARS = 500;
 
