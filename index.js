@@ -2,7 +2,7 @@ const ADMIN_ID = 5151757168;
 const WEBHOOK_SECRET = "GarisOffer9231998";
 const BOT_USERNAME = "garisoffer_bot";
 const PUBLIC_CHANNEL_1 = "@GarisOffer";
-const PUBLIC_CHANNEL_2 = "@GarisKanal"; // Исправлено
+const PUBLIC_CHANNEL_2 = "@GarisKanal";
 const RELAYER_USERNAME = "GarisOfferStars";
 const VIP_PRICE_GRAMS = 4;
 const TON_RECEIVER = "UQAAVaH6ARvz_29ItjiycxEtYKF3k4V4dzePoh-GibGvc17e";
@@ -15,7 +15,7 @@ export default {
     if (!BOT_TOKEN) return new Response("Bot token is not configured", { status: 500 });
     const url = new URL(request.url);
 
-    // ================= КРАСИВЫЙ MINI APP ДЛЯ ПОКУПКИ VIP (GRAM) =================
+    // ================= КРАСИВЫЙ MINI APP (СТИЛЬ TONKEEPER + iOS) =================
     if (url.pathname === "/pay_vip") {
       const userId = url.searchParams.get("user") || "0";
       const html = `<!DOCTYPE html>
@@ -27,33 +27,120 @@ export default {
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://unpkg.com/@tonconnect/ui@latest/dist/tonconnect-ui.min.js"></script>
     <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { background-color: #0b1325; background-image: radial-gradient(circle at 50% 0%, #1c2a4e 0%, #0b1325 70%); color: #fff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
-        .card { background: linear-gradient(180deg, rgba(30,45,80,0.6) 0%, rgba(15,25,50,0.8) 100%); border-radius: 32px; padding: 40px 24px; width: 100%; max-width: 380px; text-align: center; border: 1px solid rgba(255,255,255,0.05); box-shadow: 0 20px 40px rgba(0,0,0,0.4); }
-        .logo { width: 80px; height: 80px; margin: 0 auto 20px; border-radius: 24px; overflow: hidden; border: 2px solid rgba(255,255,255,0.1); box-shadow: 0 10px 20px rgba(42,171,238,0.3); }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        body { 
+            background-color: #0088CC; 
+            background-image: radial-gradient(circle at 50% 0%, #33AADD 0%, #0088CC 50%, #005580 100%);
+            color: #fff; 
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            min-height: 100vh; 
+            padding: 20px; 
+        }
+        .card { 
+            background: rgba(255, 255, 255, 0.1); 
+            backdrop-filter: blur(25px);
+            -webkit-backdrop-filter: blur(25px);
+            border-radius: 32px; 
+            padding: 40px 24px; 
+            width: 100%; 
+            max-width: 380px; 
+            text-align: center; 
+            border: 1px solid rgba(255,255,255,0.2); 
+            box-shadow: 0 20px 40px rgba(0,0,0,0.2); 
+        }
+        .logo { 
+            width: 88px; 
+            height: 88px; 
+            margin: 0 auto 24px; 
+            border-radius: 24px; 
+            overflow: hidden; 
+            border: 2px solid rgba(255,255,255,0.2); 
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2); 
+            background: #fff;
+        }
         .logo img { width: 100%; height: 100%; object-fit: cover; }
-        h2 { font-size: 26px; margin-bottom: 6px; font-weight: 800; }
-        .subtitle { font-size: 14px; color: #8892b0; margin-bottom: 24px; }
+        h2 { font-size: 26px; margin-bottom: 8px; font-weight: 800; letter-spacing: -0.5px; }
+        .subtitle { font-size: 15px; color: rgba(255,255,255,0.7); margin-bottom: 24px; }
         
-        .benefits { text-align: left; background: rgba(0,0,0,0.2); border-radius: 16px; padding: 16px; margin-bottom: 24px; font-size: 14px; }
-        .benefits p { margin-bottom: 8px; display: flex; align-items: flex-start; gap: 8px; }
+        .benefits { 
+            text-align: left; 
+            background: rgba(0,0,0,0.15); 
+            border-radius: 20px; 
+            padding: 20px; 
+            margin-bottom: 24px; 
+            font-size: 15px; 
+        }
+        .benefits p { margin-bottom: 10px; display: flex; align-items: flex-start; gap: 10px; }
         .benefits p:last-child { margin-bottom: 0; }
-        .benefits span { color: #4fae4e; font-weight: bold; }
+        .benefits span { color: #4cd964; font-weight: bold; font-size: 18px; }
 
-        .price-box { background: rgba(42,171,238,0.1); border: 1px solid rgba(42,171,238,0.3); border-radius: 20px; padding: 20px; margin-bottom: 24px; display: flex; align-items: center; justify-content: center; gap: 12px; }
-        .price { font-size: 32px; font-weight: 800; color: #2aabee; }
+        .price-box { 
+            background: rgba(255,255,255,0.15); 
+            border: 1px solid rgba(255,255,255,0.3); 
+            border-radius: 24px; 
+            padding: 20px; 
+            margin-bottom: 24px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            gap: 12px; 
+        }
+        .price { font-size: 32px; font-weight: 800; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.2); }
         
-        .btn { background: linear-gradient(135deg, #0098EA, #0077B6); border-radius: 16px; padding: 18px; width: 100%; color: white; font-size: 17px; font-weight: 700; border: none; cursor: pointer; box-shadow: 0 8px 20px rgba(0,152,234,0.3); transition: transform 0.1s; }
-        .btn:active { transform: scale(0.97); }
-        .btn:disabled { background: #2a344a; color: #5a6a8a; box-shadow: none; }
+        .btn { 
+            background: #ffffff; 
+            border-radius: 24px; 
+            padding: 20px; 
+            width: 100%; 
+            color: #0088CC; 
+            font-size: 18px; 
+            font-weight: 800; 
+            border: none; 
+            cursor: pointer; 
+            box-shadow: 0 8px 20px rgba(0,0,0,0.15); 
+            transition: transform 0.1s, opacity 0.2s; 
+        }
+        .btn:active { transform: scale(0.97); opacity: 0.9; }
+        .btn:disabled { background: rgba(255,255,255,0.3); color: rgba(255,255,255,0.5); box-shadow: none; }
         
-        .captcha { display: flex; align-items: center; justify-content: space-between; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); padding: 16px; border-radius: 16px; cursor: pointer; margin-bottom: 20px; }
-        .checkbox { width: 24px; height: 24px; border-radius: 6px; border: 2px solid #4a5a7a; display: flex; align-items: center; justify-content: center; }
-        .checkbox.checked { background: #2aabee; border-color: #2aabee; }
-        .checkbox svg { width: 14px; height: 14px; stroke: #fff; stroke-width: 3; opacity: 0; }
+        .captcha { 
+            display: flex; 
+            align-items: center; 
+            justify-content: space-between; 
+            background: rgba(0,0,0,0.15); 
+            border: 1px solid rgba(255,255,255,0.1); 
+            padding: 16px 20px; 
+            border-radius: 20px; 
+            cursor: pointer; 
+            margin-bottom: 20px; 
+        }
+        .checkbox { 
+            width: 26px; 
+            height: 26px; 
+            border-radius: 8px; 
+            border: 2px solid rgba(255,255,255,0.4); 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            transition: all 0.2s;
+        }
+        .checkbox.checked { background: #4cd964; border-color: #4cd964; }
+        .checkbox svg { width: 16px; height: 16px; stroke: #fff; stroke-width: 3; opacity: 0; transition: opacity 0.2s;}
         .checkbox.checked svg { opacity: 1; }
         
-        .secure { font-size: 12px; color: #4a5a7a; margin-top: 20px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+        .secure { 
+            font-size: 13px; 
+            color: rgba(255,255,255,0.6); 
+            margin-top: 24px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            gap: 6px; 
+            font-weight: 500;
+        }
     </style>
 </head>
 <body>
@@ -63,35 +150,39 @@ export default {
         <div class="subtitle">Полный контроль над вашими NFT</div>
         
         <div class="benefits">
-            <p><span>✅</span> 100% стоимости NFT идут напрямую вам</p>
-            <p><span>✅</span> Без посредников и гарантов</p>
-            <p><span>✅</span> Возможность указать свой личный кошелек</p>
-            <p><span>✅</span> Мгновенное получение средств</p>
+            <p><span>✓</span> 100% стоимости NFT идут напрямую вам</p>
+            <p><span>✓</span> Без посредников и гарантов</p>
+            <p><span>✓</span> Возможность указать свой личный кошелек</p>
+            <p><span>✓</span> Мгновенное получение средств</p>
         </div>
 
         <div class="price-box">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none"><path d="M12 2L2 9l10 13 10-13-10-7z" fill="#2aabee"/></svg>
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none"><path d="M12 2L2 9l10 13 10-13-10-7z" fill="#fff"/></svg>
             <div class="price">${VIP_PRICE_GRAMS} GRAM</div>
         </div>
 
         <div class="captcha" onclick="toggle()">
-            <div style="display:flex; align-items:center; gap:10px;">
+            <div style="display:flex; align-items:center; gap:12px;">
                 <div class="checkbox" id="cb"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
-                <span>Я не робот</span>
+                <span style="font-size: 16px; font-weight: 600;">Я не робот</span>
             </div>
         </div>
 
         <button id="btn" class="btn" disabled onclick="payTon()">Оплатить VIP</button>
         
         <div class="secure">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
             Безопасная оплата через TON Connect
         </div>
     </div>
     <script>
         const tg = window.Telegram.WebApp; tg.ready(); tg.expand();
         let human = false;
-        function toggle() { human = !human; document.getElementById('cb').classList.toggle('checked', human); document.getElementById('btn').disabled = !human; }
+        function toggle() { 
+            human = !human; 
+            document.getElementById('cb').classList.toggle('checked', human); 
+            document.getElementById('btn').disabled = !human; 
+        }
         const tonConnectUI = new TON_CONNECT_UI.TonConnectUI({ manifestUrl: window.location.origin + "/tonconnect-manifest.json" });
         async function payTon() {
             try {
@@ -158,22 +249,21 @@ export default {
         let text = "", buttons = [];
 
         if (!access) {
-          text = `🎁 <b>Бесплатный доступ к GarisOffer</b>\n\nДля получения доступа выполните условия:\n1️⃣ Подпишитесь на @${PUBLIC_CHANNEL_1.replace('@','')}\n2️⃣ Подпишитесь на @${PUBLIC_CHANNEL_2.replace('@','')}\n\nПосле этого нажмите «Проверить».\n\n💡 С бесплатным доступом вы получаете <b>75%</b> от флора ваших NFT.`;
+          text = `🎁 <b>Бесплатный доступ к GarisOffer</b>\n\nДля получения доступа выполните условия:\n1️⃣ Подпишитесь на @${PUBLIC_CHANNEL_1.replace('@','')}\n2️⃣ Подпишитесь на @${PUBLIC_CHANNEL_2.replace('@','')}\n\nПосле этого нажмите «Проверить».\n\n💡 <b>Как получить 75% от NFT?</b>\nОтправьте ваш NFT на аккаунт <b>@${RELAYER_USERNAME}</b>, а затем напишите ему для получения выплаты.`;
           buttons.push([{ text: `1. Подписаться на GarisOffer`, url: `https://t.me/${PUBLIC_CHANNEL_1.replace('@','')}` }]);
           buttons.push([{ text: `2. Подписаться на GarisKanal`, url: `https://t.me/${PUBLIC_CHANNEL_2.replace('@','')}` }]);
           buttons.push([{ text: `🔄 Проверить условия`, callback_data: "check_reqs" }]);
           buttons.push([{ text: "👤 Профиль", callback_data: "profile" }]);
         } else {
-          text = `✅ <b>Доступ открыт!</b>\n\nВы получаете <b>75%</b> от стоимости ваших NFT (при переводе на @${RELAYER_USERNAME}). Выберите действие:`;
+          text = `✅ <b>Доступ открыт!</b>\n\n💡 <b>Как получить 75% от NFT?</b>\nОтправьте ваш NFT на аккаунт <b>@${RELAYER_USERNAME}</b>, а затем напишите ему для получения выплаты.`;
           
-          // VIP-кнопка в главном меню (зеленая)
           if (!isVip) {
             buttons.push([{ text: "💎 Получать NFT без гаранта (100%)", web_app: { url: `${url.origin}/pay_vip?user=${userId}` }, style: "success" }]);
           } else {
             buttons.push([{ text: "👑 VIP активен (100%)", callback_data: "vip_active", style: "success" }]);
           }
 
-          buttons.push([{ text: "📦 Парсеры", callback_data: "parsers_menu" }]);
+          buttons.push([{ text: "📦 Парсеры (Где искать мамонтов)", callback_data: "parsers_menu" }]);
           buttons.push([{ text: "🎬 Как выглядят офферы", callback_data: "show_demo" }]);
           buttons.push([{ text: "📝 Как создать оффер", callback_data: "how_to_offer" }, { text: "👤 Профиль", callback_data: "profile" }]);
         }
@@ -314,7 +404,6 @@ export default {
 
         const buttons = [];
         if (hasAcc) {
-          // Если есть VIP, можно менять получателя. Если нет - по умолчанию гарант.
           if (isVip) {
             buttons.push([{ text: "⚙️ Настройка получателя", callback_data: "recipient_menu" }]);
           } else {
@@ -410,7 +499,6 @@ export default {
         const built = buildOfferFromQuery(iq);
         const isVip = Boolean(await kv.get(`vip:${iq.from.id}`));
         
-        // ЛОГИКА ПОЛУЧАТЕЛЯ
         let customRecipient = RELAYER_USERNAME;
         if (isVip) {
            customRecipient = await kv.get(`recipient:${iq.from.id}`) || RELAYER_USERNAME;
