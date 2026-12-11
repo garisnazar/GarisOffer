@@ -2,9 +2,8 @@ const ADMIN_ID = 5151757168;
 const WEBHOOK_SECRET = "GarisOffer9231998";
 const BOT_USERNAME = "garisoffer_bot";
 const PUBLIC_CHANNEL_1 = "@GarisOffer";
-const PUBLIC_CHANNEL_2 = "@GarisKanal";
+const PUBLIC_CHANNEL_2 = "@GariKanal";
 const RELAYER_USERNAME = "GarisOfferStars";
-const REQUIRED_REFERRALS = 3;
 const VIP_PRICE_STARS = 500;
 
 export default {
@@ -14,6 +13,70 @@ export default {
 
     if (!BOT_TOKEN) return new Response("Bot token is not configured", { status: 500 });
     const url = new URL(request.url);
+
+    // ================= HTML MINI APP ДЛЯ ВЫВОДА =================
+    if (url.pathname === "/withdraw_app") {
+      const userId = url.searchParams.get("user") || "0";
+      const html = `<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <title>Заявка на вывод</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { background-color: #0b1325; background-image: radial-gradient(circle at 50% 0%, #1c2a4e 0%, #0b1325 70%); color: #fff; font-family: sans-serif; padding: 20px; min-height: 100vh; }
+        .card { background: rgba(30,45,80,0.6); border-radius: 24px; padding: 24px; width: 100%; max-width: 400px; margin: 0 auto; border: 1px solid rgba(255,255,255,0.05); }
+        h2 { text-align: center; margin-bottom: 20px; font-size: 20px; }
+        label { font-size: 12px; color: #8892b0; margin-top: 12px; display: block; font-weight: 600; text-transform: uppercase;}
+        input, select { width: 100%; padding: 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: #fff; font-size: 15px; margin-top: 6px; outline: none; }
+        input:focus, select:focus { border-color: #2aabee; }
+        .btn { background: linear-gradient(135deg, #2aabee, #1e8dca); border-radius: 16px; padding: 18px; width: 100%; color: white; font-size: 17px; font-weight: 700; border: none; margin-top: 24px; cursor: pointer; }
+        .btn:active { transform: scale(0.98); }
+        .info { font-size: 12px; color: #8892b0; text-align: center; margin-top: 15px; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>💰 Заявка на вывод (75%)</h2>
+        
+        <label>Ссылка на NFT</label>
+        <input id="nft" placeholder="https://t.me/nft/plushpepe-1" required>
+
+        <label>Валюта вывода</label>
+        <select id="currency">
+            <option value="stars">⭐ Stars (юзернейм)</option>
+            <option value="gram">💎 GRAM (TON-адрес)</option>
+            <option value="rub">₽ RUB (карта/СБП)</option>
+        </select>
+
+        <label>Ваш кошелек / юзернейм</label>
+        <input id="wallet" placeholder="@username или UQ..." required>
+
+        <button class="btn" onclick="sendRequest()">Отправить заявку</button>
+        <div class="info">После отправки вам нужно будет прикрепить скриншот в бота.</div>
+    </div>
+    <script>
+        const tg = window.Telegram.WebApp; tg.ready(); tg.expand();
+        function sendRequest() {
+            const nft = document.getElementById("nft").value.trim();
+            const currency = document.getElementById("currency").value;
+            const wallet = document.getElementById("wallet").value.trim();
+
+            if (!nft || !wallet) { alert("Заполните все поля!"); return; }
+
+            tg.sendData(JSON.stringify({
+                action: "withdraw_request",
+                nft, currency, wallet
+            }));
+            tg.close();
+        }
+    </script>
+</body>
+</html>`;
+      return new Response(html, { headers: { "Content-Type": "text/html" } });
+    }
 
     // ================= TELEGRAM WEBHOOK =================
     if (request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== WEBHOOK_SECRET) {
@@ -31,7 +94,7 @@ export default {
         return Boolean(await kv.get(`allowed_id:${userId}`));
       }
 
-      // ПРОВЕРКА ВСЕХ УСЛОВИЙ (Подписки + 3 реферала)
+      // ПРОВЕРКА БЕСПЛАТНОГО ДОСТУПА (Только подписки)
       async function checkRequirements(userId) {
         if (isAdmin(userId)) return { ok: true };
         if (!kv) return { ok: false };
@@ -39,21 +102,15 @@ export default {
         try {
           const sub1 = await callApi("getChatMember", { chat_id: PUBLIC_CHANNEL_1, user_id: userId }, BOT_TOKEN);
           const sub2 = await callApi("getChatMember", { chat_id: PUBLIC_CHANNEL_2, user_id: userId }, BOT_TOKEN);
+          
           const inChannel1 = ["creator", "administrator", "member"].includes(sub1.result.status);
           const inChannel2 = ["creator", "administrator", "member"].includes(sub2.result.status);
           
-          if (!inChannel1 || !inChannel2) return { ok: false, reason: "subs" };
-
-          const refs = JSON.parse(await kv.get(`refs:${userId}`) || "[]");
-          let validRefs = 0;
-          for (const refId of refs) {
-            if (await kv.get(`allowed_id:${refId}`)) validRefs++;
+          if (inChannel1 && inChannel2) {
+            await kv.put(`allowed_id:${userId}`, "true");
+            return { ok: true };
           }
-
-          if (validRefs < REQUIRED_REFERRALS) return { ok: false, reason: "refs" };
-
-          await kv.put(`allowed_id:${userId}`, "true");
-          return { ok: true };
+          return { ok: false, reason: "subs" };
         } catch (e) {
           return { ok: false, reason: "error" };
         }
@@ -66,12 +123,10 @@ export default {
       // ================= ГЛАВНОЕ МЕНЮ =================
       async function showStartMenu(chatId, userId, messageId = null) {
         const access = await hasAccess(userId);
-        
-        let text = "";
-        let buttons = [];
+        let text = "", buttons = [];
 
         if (!access) {
-          text = `🎁 <b>Бесплатный доступ к GarisOffer</b>\n\nДля получения доступа выполните условия:\n1️⃣ Подпишитесь на @${PUBLIC_CHANNEL_1.replace('@','')}\n2️⃣ Подпишитесь на @${PUBLIC_CHANNEL_2.replace('@','')}\n3️⃣ Пригласите <b>${REQUIRED_REFERRALS} друзей</b> (они тоже должны подписаться).\n\nВаша реферальная ссылка:\n<code>https://t.me/${BOT_USERNAME}?start=ref_${userId}</code>`;
+          text = `🎁 <b>Бесплатный доступ к GarisOffer</b>\n\nДля получения доступа выполните условия:\n1️⃣ Подпишитесь на @${PUBLIC_CHANNEL_1.replace('@','')}\n2️⃣ Подпишитесь на @${PUBLIC_CHANNEL_2.replace('@','')}\n\nПосле этого нажмите «Проверить».`;
           buttons.push([{ text: `1. Подписаться на GarisOffer`, url: `https://t.me/${PUBLIC_CHANNEL_1.replace('@','')}` }]);
           buttons.push([{ text: `2. Подписаться на GariKanal`, url: `https://t.me/${PUBLIC_CHANNEL_2.replace('@','')}` }]);
           buttons.push([{ text: `🔄 Проверить условия`, callback_data: "check_reqs" }]);
@@ -92,23 +147,10 @@ export default {
       if (update.message?.text?.startsWith("/start")) {
         const userId = update.message.from.id;
         const username = update.message.from.username || null;
-        const payload = update.message.text.split(/\s+/)[1];
 
         if (kv) {
           await kv.put(`user:${userId}`, username || "no_username");
           if (username) await kv.put(`username_id:${username.toLowerCase()}`, userId.toString());
-        }
-
-        if (payload?.startsWith("ref_") && kv) {
-          const referrerId = payload.replace("ref_", "");
-          if (referrerId !== userId.toString()) {
-            let refs = JSON.parse(await kv.get(`refs:${referrerId}`) || "[]");
-            if (!refs.includes(userId.toString())) {
-              refs.push(userId.toString());
-              await kv.put(`refs:${referrerId}`, JSON.stringify(refs));
-              await callApi("sendMessage", { chat_id: referrerId, text: `👋 По вашей ссылке зашёл новый пользователь! Не забудьте, что он тоже должен подписаться.`, parse_mode: "HTML" }, BOT_TOKEN).catch(()=>{});
-            }
-          }
         }
 
         await checkRequirements(userId);
@@ -116,43 +158,45 @@ export default {
         return new Response("OK");
       }
 
-      // ЗАЯВКА НА ВЫВОД (ШАГ 1: NFT)
-      if (update.message?.text && kv) {
-        const state = await kv.get(`state:${update.message.from.id}`);
-        if (state === "awaiting_nft_link") {
-          const nftLink = update.message.text.trim();
-          await kv.put(`temp_nft:${update.message.from.id}`, nftLink);
-          await kv.put(`state:${update.message.from.id}`, "awaiting_wallet");
-          await callApi("sendMessage", { chat_id: update.message.chat.id, text: `💳 Теперь отправьте ваш кошелек (юзернейм для Stars или адрес TON) для получения 75% от флора.`, parse_mode: "HTML" }, BOT_TOKEN);
-          return new Response("OK");
-        }
+      // ОБРАБОТКА MINI APP (ЗАЯВКА)
+      if (update.message?.web_app_data) {
+        try {
+          const data = JSON.parse(update.message.web_app_data.data);
+          const userId = update.message.from.id;
+          if (data.action === "withdraw_request") {
+            // Сохраняем во временные данные и просим скриншот
+            await kv.put(`temp_nft:${userId}`, data.nft);
+            await kv.put(`temp_wallet:${userId}`, data.wallet);
+            await kv.put(`temp_cur:${userId}`, data.currency);
+            await kv.put(`state:${userId}`, "awaiting_screenshot");
 
-        // ЗАЯВКА НА ВЫВОД (ШАГ 2: КОШЕЛЕК)
-        if (state === "awaiting_wallet") {
-          const wallet = update.message.text.trim();
-          await kv.put(`temp_wallet:${update.message.from.id}`, wallet);
-          await kv.put(`state:${update.message.from.id}`, "awaiting_screenshot");
-          await callApi("sendMessage", { chat_id: update.message.chat.id, text: `📸 Пожалуйста, отправьте скриншот, подтверждающий, что вы скинули этот NFT на аккаунт @${RELAYER_USERNAME}.`, parse_mode: "HTML" }, BOT_TOKEN);
-          return new Response("OK");
-        }
+            await callApi("sendMessage", { 
+              chat_id: userId, 
+              text: `📸 <b>Остался последний шаг!</b>\n\nОтправьте скриншот, подтверждающий, что вы скинули этот NFT на аккаунт @${RELAYER_USERNAME}.`, 
+              parse_mode: "HTML" 
+            }, BOT_TOKEN);
+          }
+        } catch (e) {}
+        return new Response("OK");
       }
 
-      // ЗАЯВКА НА ВЫВОД (ШАГ 3: СКРИНШОТ)
+      // ОБРАБОТКА СКРИНШОТА (ЗАВЕРШЕНИЕ ЗАЯВКИ)
       if (update.message?.photo && kv) {
         const state = await kv.get(`state:${update.message.from.id}`);
         if (state === "awaiting_screenshot") {
           const userId = update.message.from.id;
           const nftLink = await kv.get(`temp_nft:${userId}`);
           const wallet = await kv.get(`temp_wallet:${userId}`);
-          const screenshotId = update.message.photo[update.message.photo.length - 1].file_id;
+          const currency = await kv.get(`temp_cur:${userId}`);
 
           await kv.delete(`state:${userId}`);
           await kv.delete(`temp_nft:${userId}`);
           await kv.delete(`temp_wallet:${userId}`);
+          await kv.delete(`temp_cur:${userId}`);
 
           await callApi("sendMessage", {
             chat_id: ADMIN_ID,
-            text: `💰 <b>Заявка на вывод!</b>\n\n👤 От: @${update.message.from.username || userId} (<code>${userId}</code>)\n🖼 NFT: ${nftLink}\n💳 Кошелек: <code>${wallet}</code>\n\nПроверьте скриншот ниже.`,
+            text: `💰 <b>Новая заявка на вывод!</b>\n\n👤 От: @${update.message.from.username || userId} (<code>${userId}</code>)\n🖼 NFT: ${nftLink}\n💳 Кошелек: <code>${wallet}</code>\n💱 Валюта: ${currency}\n\nПроверьте скриншот ниже.`,
             parse_mode: "HTML",
             reply_markup: { inline_keyboard: [[{ text: "✅ Выдать 75%", callback_data: `approve_wd_${userId}` }], [{ text: "❌ Отклонить", callback_data: `reject_wd_${userId}` }]] }
           }, BOT_TOKEN);
@@ -163,7 +207,7 @@ export default {
         }
       }
 
-      // ПОДТВЕРЖДЕНИЕ ВЫПЛАТЫ (АДМИН)
+      // ПОДТВЕРЖДЕНИЕ / ОТКЛОНЕНИЕ (АДМИН)
       if (update.callback_query?.data?.startsWith("approve_wd_")) {
         const targetId = update.callback_query.data.split("_")[2];
         await callApi("editMessageText", { chat_id: update.callback_query.message.chat.id, message_id: update.callback_query.message.message_id, text: `✅ Вы подтвердили выплату. 75% отправлено.`, parse_mode: "HTML" }, BOT_TOKEN);
@@ -216,7 +260,7 @@ export default {
         return new Response("OK");
       }
 
-      // ВЫВОД
+      // ВЫВОД ЧЕРЕЗ MINI APP
       if (update.callback_query?.data === "request_withdraw") {
         const cq = update.callback_query;
         const isVip = Boolean(await kv.get(`vip:${cq.from.id}`));
@@ -225,16 +269,20 @@ export default {
         if (isVip) {
           await callApi("editMessageText", {
             chat_id: cq.message.chat.id, message_id: cq.message.message_id,
-            text: `👑 <b>У вас есть VIP!</b>\n\nВы получаете 100% от флора напрямую. Заявка на вывод вам не нужна, все подарки идут сразу на вас!`,
+            text: `👑 <b>У вас есть VIP!</b>\n\nВы получаете 100% от флора напрямую. Заявка на вывод вам не нужна!`,
             parse_mode: "HTML", reply_markup: { inline_keyboard: [[{ text: "⬅️ Назад", callback_data: "profile" }]] }
           }, BOT_TOKEN);
         } else {
-          await kv.put(`state:${cq.from.id}`, "awaiting_nft_link");
           await callApi("editMessageText", {
             chat_id: cq.message.chat.id, message_id: cq.message.message_id,
-            text: `💰 <b>Заявка на вывод (75%)</b>\n\nШаг 1: Отправьте ссылку на NFT, который вы скинули на @${RELAYER_USERNAME}.\nПример: <code>https://t.me/nft/plushpepe-1</code>`,
-            parse_mode: "HTML", disable_web_page_preview: true,
-            reply_markup: { inline_keyboard: [[{ text: "⬅️ Назад", callback_data: "profile" }]] }
+            text: `💰 <b>Заявка на вывод (75%)</b>\n\nНажмите кнопку ниже, чтобы заполнить форму в приложении.`,
+            parse_mode: "HTML", 
+            reply_markup: { 
+              inline_keyboard: [
+                [{ text: "📝 Заполнить заявку", web_app: { url: `${url.origin}/withdraw_app?user=${cq.from.id}` } }],
+                [{ text: "⬅️ Назад", callback_data: "profile" }]
+              ] 
+            }
           }, BOT_TOKEN);
         }
         return new Response("OK");
@@ -245,11 +293,10 @@ export default {
         const cq = update.callback_query;
         const res = await checkRequirements(cq.from.id);
         if (res.ok) {
-          await answerCallback(cq.id, "✅ Все условия выполнены! Доступ открыт.");
+          await answerCallback(cq.id, "✅ Подписки подтверждены! Доступ открыт.");
           await showStartMenu(cq.message.chat.id, cq.from.id, cq.message.message_id);
         } else {
-          const errText = res.reason === "subs" ? "❌ Вы не подписались на все каналы!" : "❌ Вы пригласили мало друзей (нужно 3).";
-          await answerCallback(cq.id, errText, true);
+          await answerCallback(cq.id, "❌ Вы не подписались на все каналы!", true);
         }
         return new Response("OK");
       }
