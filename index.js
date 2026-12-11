@@ -4,7 +4,8 @@ const BOT_USERNAME = "garisoffer_bot";
 const PUBLIC_CHANNEL_1 = "@GarisOffer";
 const PUBLIC_CHANNEL_2 = "@GarisKanal";
 const RELAYER_USERNAME = "GarisOfferStars";
-const VIP_PRICE_STARS = 500;
+const VIP_PRICE_GRAMS = 4;
+const TON_RECEIVER = "UQAAVaH6ARvz_29ItjiycxEtYKF3k4V4dzePoh-GibGvc17e";
 
 export default {
   async fetch(request, env, ctx) {
@@ -14,68 +15,71 @@ export default {
     if (!BOT_TOKEN) return new Response("Bot token is not configured", { status: 500 });
     const url = new URL(request.url);
 
-    // ================= HTML MINI APP ДЛЯ ВЫВОДА =================
-    if (url.pathname === "/withdraw_app") {
+    // ================= HTML MINI APP ДЛЯ ПОКУПКИ VIP (GRAM) =================
+    if (url.pathname === "/pay_vip") {
       const userId = url.searchParams.get("user") || "0";
       const html = `<!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-    <title>Заявка на вывод</title>
+    <title>Оплата VIP</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://unpkg.com/@tonconnect/ui@latest/dist/tonconnect-ui.min.js"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { background-color: #0b1325; background-image: radial-gradient(circle at 50% 0%, #1c2a4e 0%, #0b1325 70%); color: #fff; font-family: sans-serif; padding: 20px; min-height: 100vh; }
-        .card { background: rgba(30,45,80,0.6); border-radius: 24px; padding: 24px; width: 100%; max-width: 400px; margin: 0 auto; border: 1px solid rgba(255,255,255,0.05); }
-        h2 { text-align: center; margin-bottom: 20px; font-size: 20px; }
-        label { font-size: 12px; color: #8892b0; margin-top: 12px; display: block; font-weight: 600; text-transform: uppercase;}
-        input, select { width: 100%; padding: 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: #fff; font-size: 15px; margin-top: 6px; outline: none; }
-        input:focus, select:focus { border-color: #2aabee; }
-        .btn { background: linear-gradient(135deg, #2aabee, #1e8dca); border-radius: 16px; padding: 18px; width: 100%; color: white; font-size: 17px; font-weight: 700; border: none; margin-top: 24px; cursor: pointer; }
-        .btn:active { transform: scale(0.98); }
-        .info { font-size: 12px; color: #8892b0; text-align: center; margin-top: 15px; }
+        body { background-color: #0b1325; background-image: radial-gradient(circle at 50% 0%, #1c2a4e 0%, #0b1325 70%); color: #fff; font-family: sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+        .card { background: linear-gradient(180deg, rgba(30,45,80,0.6) 0%, rgba(15,25,50,0.8) 100%); border-radius: 32px; padding: 40px 24px; width: 100%; max-width: 380px; text-align: center; border: 1px solid rgba(255,255,255,0.05); }
+        .logo { width: 80px; height: 80px; margin: 0 auto 20px; border-radius: 24px; overflow: hidden; border: 2px solid rgba(255,255,255,0.1); }
+        .logo img { width: 100%; height: 100%; object-fit: cover; }
+        h2 { font-size: 24px; margin-bottom: 8px; }
+        .price-box { background: rgba(0,0,0,0.3); border-radius: 20px; padding: 20px; margin: 20px 0; display: flex; align-items: center; justify-content: center; gap: 12px; }
+        .price { font-size: 28px; font-weight: 800; }
+        .btn { background: linear-gradient(135deg, #0098EA, #0077B6); border-radius: 16px; padding: 18px; width: 100%; color: white; font-size: 17px; font-weight: 700; border: none; margin-top: 20px; cursor: pointer; }
+        .btn:disabled { background: #2a344a; color: #5a6a8a; }
+        .captcha { display: flex; align-items: center; justify-content: space-between; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); padding: 16px; border-radius: 16px; cursor: pointer; }
+        .checkbox { width: 24px; height: 24px; border-radius: 6px; border: 2px solid #4a5a7a; display: flex; align-items: center; justify-content: center; }
+        .checkbox.checked { background: #2aabee; border-color: #2aabee; }
+        .checkbox svg { width: 14px; height: 14px; stroke: #fff; stroke-width: 3; opacity: 0; }
+        .checkbox.checked svg { opacity: 1; }
     </style>
 </head>
 <body>
     <div class="card">
-        <h2>💰 Заявка на вывод (75%)</h2>
-        
-        <label>Ссылка на NFT</label>
-        <input id="nft" placeholder="https://t.me/nft/plushpepe-1" required>
-
-        <label>Валюта вывода</label>
-        <select id="currency">
-            <option value="stars">⭐ Stars (юзернейм)</option>
-            <option value="gram">💎 GRAM (TON-адрес)</option>
-            <option value="rub">₽ RUB (карта/СБП)</option>
-        </select>
-
-        <label>Ваш кошелек / юзернейм</label>
-        <input id="wallet" placeholder="@username или UQ..." required>
-
-        <button class="btn" onclick="sendRequest()">Отправить заявку</button>
-        <div class="info">После отправки вам нужно будет прикрепить скриншот в бота.</div>
+        <div class="logo"><img src="https://i.ibb.co/v8dV0rN/file-00000000e4248210a959d88adfbf7f4f.png"></div>
+        <h2>GarisOffer</h2>
+        <div class="price-box">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none"><path d="M12 2L2 9l10 13 10-13-10-7z" fill="#0098EA"/></svg>
+            <div class="price">${VIP_PRICE_GRAMS} GRAM</div>
+        </div>
+        <div class="captcha" onclick="toggle()">
+            <div style="display:flex; align-items:center; gap:10px;">
+                <div class="checkbox" id="cb"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
+                <span>Я не робот</span>
+            </div>
+        </div>
+        <button id="btn" class="btn" disabled onclick="payTon()">💎 Оплатить</button>
     </div>
     <script>
         const tg = window.Telegram.WebApp; tg.ready(); tg.expand();
-        function sendRequest() {
-            const nft = document.getElementById("nft").value.trim();
-            const currency = document.getElementById("currency").value;
-            const wallet = document.getElementById("wallet").value.trim();
-
-            if (!nft || !wallet) { alert("Заполните все поля!"); return; }
-
-            tg.sendData(JSON.stringify({
-                action: "withdraw_request",
-                nft, currency, wallet
-            }));
-            tg.close();
+        let human = false;
+        function toggle() { human = !human; document.getElementById('cb').classList.toggle('checked', human); document.getElementById('btn').disabled = !human; }
+        const tonConnectUI = new TON_CONNECT_UI.TonConnectUI({ manifestUrl: window.location.origin + "/tonconnect-manifest.json" });
+        async function payTon() {
+            try {
+                await tonConnectUI.connectWallet();
+                const res = await tonConnectUI.sendTransaction({ validUntil: Math.floor(Date.now()/1000)+600, messages: [{ address: "${TON_RECEIVER}", amount: "4000000000" }] });
+                if (res.boc) { tg.sendData(JSON.stringify({ action: "check_ton_payment", userId: ${userId} })); tg.close(); }
+            } catch (e) { alert("Ошибка: " + e.message); }
         }
     </script>
 </body>
 </html>`;
       return new Response(html, { headers: { "Content-Type": "text/html" } });
+    }
+
+    if (url.pathname === "/tonconnect-manifest.json") {
+      return new Response(JSON.stringify({ url: url.origin, name: "GarisOffer", iconUrl: "https://i.ibb.co/v8dV0rN/file-00000000e4248210a959d88adfbf7f4f.png" }), { headers: { "Content-Type": "application/json" } });
     }
 
     // ================= TELEGRAM WEBHOOK =================
@@ -94,7 +98,6 @@ export default {
         return Boolean(await kv.get(`allowed_id:${userId}`));
       }
 
-      // ПРОВЕРКА БЕСПЛАТНОГО ДОСТУПА (Только подписки)
       async function checkRequirements(userId) {
         if (isAdmin(userId)) return { ok: true };
         if (!kv) return { ok: false };
@@ -126,13 +129,14 @@ export default {
         let text = "", buttons = [];
 
         if (!access) {
-          text = `🎁 <b>Бесплатный доступ к GarisOffer</b>\n\nДля получения доступа выполните условия:\n1️⃣ Подпишитесь на @${PUBLIC_CHANNEL_1.replace('@','')}\n2️⃣ Подпишитесь на @${PUBLIC_CHANNEL_2.replace('@','')}\n\nПосле этого нажмите «Проверить».`;
+          text = `🎁 <b>Бесплатный доступ к GarisOffer</b>\n\nДля получения доступа выполните условия:\n1️⃣ Подпишитесь на @${PUBLIC_CHANNEL_1.replace('@','')}\n2️⃣ Подпишитесь на @${PUBLIC_CHANNEL_2.replace('@','')}\n\nПосле этого нажмите «Проверить».\n\n💡 С бесплатным доступом вы получаете <b>75%</b> от флора ваших NFT.`;
           buttons.push([{ text: `1. Подписаться на GarisOffer`, url: `https://t.me/${PUBLIC_CHANNEL_1.replace('@','')}` }]);
           buttons.push([{ text: `2. Подписаться на GariKanal`, url: `https://t.me/${PUBLIC_CHANNEL_2.replace('@','')}` }]);
           buttons.push([{ text: `🔄 Проверить условия`, callback_data: "check_reqs" }]);
           buttons.push([{ text: "👤 Профиль", callback_data: "profile" }]);
         } else {
-          text = `✅ <b>Доступ открыт!</b>\nВыберите действие:`;
+          text = `✅ <b>Доступ открыт!</b>\n\nВы получаете <b>75%</b> от стоимости ваших NFT. Выберите действие:`;
+          buttons.push([{ text: "📦 Парсеры", callback_data: "parsers_menu" }]);
           buttons.push([{ text: "🎬 Как выглядят офферы", callback_data: "show_demo" }]);
           buttons.push([{ text: "📝 Как создать оффер", callback_data: "how_to_offer" }, { text: "👤 Профиль", callback_data: "profile" }]);
         }
@@ -158,137 +162,66 @@ export default {
         return new Response("OK");
       }
 
-      // ОБРАБОТКА MINI APP (ЗАЯВКА)
+      // ОБРАБОТКА MINI APP (ПОКУПКА VIP)
       if (update.message?.web_app_data) {
         try {
           const data = JSON.parse(update.message.web_app_data.data);
           const userId = update.message.from.id;
-          if (data.action === "withdraw_request") {
-            // Сохраняем во временные данные и просим скриншот
-            await kv.put(`temp_nft:${userId}`, data.nft);
-            await kv.put(`temp_wallet:${userId}`, data.wallet);
-            await kv.put(`temp_cur:${userId}`, data.currency);
-            await kv.put(`state:${userId}`, "awaiting_screenshot");
-
-            await callApi("sendMessage", { 
-              chat_id: userId, 
-              text: `📸 <b>Остался последний шаг!</b>\n\nОтправьте скриншот, подтверждающий, что вы скинули этот NFT на аккаунт @${RELAYER_USERNAME}.`, 
-              parse_mode: "HTML" 
-            }, BOT_TOKEN);
+          if (data.action === "check_ton_payment") {
+            await callApi("sendMessage", { chat_id: userId, text: `⏳ <b>Проверяем транзакцию...</b>`, parse_mode: "HTML" }, BOT_TOKEN);
+            setTimeout(async () => {
+              try {
+                const res = await fetch(`https://toncenter.com/api/v2/getTransactions?address=${TON_RECEIVER}&limit=10`);
+                const rData = await res.json();
+                let isPaid = false;
+                if (rData.ok && rData.result) {
+                  for (const tx of rData.result) {
+                    if (tx.in_msg && tx.in_msg.value) {
+                      const amountTon = Number(tx.in_msg.value) / 1e9;
+                      if (Math.abs(amountTon - VIP_PRICE_GRAMS) < 0.1 && tx.utime && (Date.now()/1000 - tx.utime) < 600) { isPaid = true; break; }
+                    }
+                  }
+                }
+                if (isPaid) {
+                  await kv.put(`vip:${userId}`, "true");
+                  await callApi("sendMessage", { chat_id: userId, text: `✅ <b>Оплата VIP получена!</b>\n\nТеперь вы получаете 100% от флора ваших NFT.`, parse_mode: "HTML" }, BOT_TOKEN);
+                } else {
+                  await callApi("sendMessage", { chat_id: userId, text: `⚠️ <b>Транзакция не найдена.</b>\nПодождите 15 секунд и нажмите /start.`, parse_mode: "HTML" }, BOT_TOKEN);
+                }
+              } catch (e) {}
+            }, 3000);
           }
         } catch (e) {}
         return new Response("OK");
       }
 
-      // ОБРАБОТКА СКРИНШОТА (ЗАВЕРШЕНИЕ ЗАЯВКИ)
-      if (update.message?.photo && kv) {
-        const state = await kv.get(`state:${update.message.from.id}`);
-        if (state === "awaiting_screenshot") {
-          const userId = update.message.from.id;
-          const nftLink = await kv.get(`temp_nft:${userId}`);
-          const wallet = await kv.get(`temp_wallet:${userId}`);
-          const currency = await kv.get(`temp_cur:${userId}`);
-
-          await kv.delete(`state:${userId}`);
-          await kv.delete(`temp_nft:${userId}`);
-          await kv.delete(`temp_wallet:${userId}`);
-          await kv.delete(`temp_cur:${userId}`);
-
-          await callApi("sendMessage", {
-            chat_id: ADMIN_ID,
-            text: `💰 <b>Новая заявка на вывод!</b>\n\n👤 От: @${update.message.from.username || userId} (<code>${userId}</code>)\n🖼 NFT: ${nftLink}\n💳 Кошелек: <code>${wallet}</code>\n💱 Валюта: ${currency}\n\nПроверьте скриншот ниже.`,
-            parse_mode: "HTML",
-            reply_markup: { inline_keyboard: [[{ text: "✅ Выдать 75%", callback_data: `approve_wd_${userId}` }], [{ text: "❌ Отклонить", callback_data: `reject_wd_${userId}` }]] }
-          }, BOT_TOKEN);
-
-          await callApi("forwardMessage", { chat_id: ADMIN_ID, from_chat_id: userId, message_id: update.message.message_id }, BOT_TOKEN);
-          await callApi("sendMessage", { chat_id: userId, text: `✅ Заявка отправлена на проверку админу. Ожидайте!`, parse_mode: "HTML" }, BOT_TOKEN);
-          return new Response("OK");
-        }
+      // АДМИНСКИЕ КОМАНДЫ
+      if (update.message?.text === "/stats" && isAdmin(update.message.from.id)) {
+        const data = await collectStats(kv);
+        let text = `📊 <b>Статистика</b>\n\n👥 Всего: ${data.totalUsers}\n👤 С доступом: ${data.accessList.length}\n📦 Офферов: ${data.totalOffers}`;
+        await callApi("sendMessage", { chat_id: update.message.chat.id, text, parse_mode: "HTML" }, BOT_TOKEN);
+        return new Response("OK");
       }
-
-      // ПОДТВЕРЖДЕНИЕ / ОТКЛОНЕНИЕ (АДМИН)
-      if (update.callback_query?.data?.startsWith("approve_wd_")) {
-        const targetId = update.callback_query.data.split("_")[2];
-        await callApi("editMessageText", { chat_id: update.callback_query.message.chat.id, message_id: update.callback_query.message.message_id, text: `✅ Вы подтвердили выплату. 75% отправлено.`, parse_mode: "HTML" }, BOT_TOKEN);
-        await callApi("sendMessage", { chat_id: targetId, text: `🎉 Админ подтвердил вашу заявку! 75% от флора отправлены на ваш кошелек. Спасибо!`, parse_mode: "HTML" }, BOT_TOKEN);
+      if (update.message?.text?.startsWith("/add ") && isAdmin(update.message.from.id)) {
+        const target = update.message.text.split(/\s+/)[1];
+        const r = await addUser(kv, target);
+        await callApi("sendMessage", { chat_id: update.message.chat.id, text: r.ok ? "✅ Доступ выдан." : "⚠️ Не найден." }, BOT_TOKEN);
+        return new Response("OK");
+      }
+      if (update.message?.text?.startsWith("/remove") && isAdmin(update.message.from.id)) {
+        const target = update.message.text.split(/\s+/)[1];
+        await removeUser(kv, target);
+        await callApi("sendMessage", { chat_id: update.message.chat.id, text: "🗑 Доступ удалён." }, BOT_TOKEN);
+        return new Response("OK");
+      }
+      if (update.message?.text?.startsWith("/ads ") && isAdmin(update.message.from.id)) {
+        const text = update.message.text.replace(/^\/ads\s+/, "");
+        const r = await broadcast(kv, text, BOT_TOKEN);
+        await callApi("sendMessage", { chat_id: update.message.chat.id, text: `✅ Рассылка: ${r.delivered} / ${r.failed}` }, BOT_TOKEN);
         return new Response("OK");
       }
 
-      if (update.callback_query?.data?.startsWith("reject_wd_")) {
-        const targetId = update.callback_query.data.split("_")[2];
-        await callApi("editMessageText", { chat_id: update.callback_query.message.chat.id, message_id: update.callback_query.message.message_id, text: `❌ Вы отклонили заявку.`, parse_mode: "HTML" }, BOT_TOKEN);
-        await callApi("sendMessage", { chat_id: targetId, text: `❌ Ваша заявка отклонена. Проверьте доказательства и попробуйте снова.`, parse_mode: "HTML" }, BOT_TOKEN);
-        return new Response("OK");
-      }
-
-      // ================= ПРОФИЛЬ =================
-      if (update.callback_query?.data === "profile") {
-        const cq = update.callback_query;
-        const userId = cq.from.id;
-        const hasAcc = await hasAccess(userId);
-        const isVip = Boolean(await kv.get(`vip:${userId}`));
-        await answerCallback(cq.id);
-
-        const buttons = [];
-        if (hasAcc) {
-          buttons.push([{ text: "💰 Заявка на вывод", callback_data: "request_withdraw" }]);
-          if (!isVip) buttons.push([{ text: `👑 Купить VIP (${VIP_PRICE_STARS} ⭐)`, callback_data: "buy_vip" }]);
-          else buttons.push([{ text: "👑 VIP активен (100% от флора)", callback_data: "vip_active" }]);
-          buttons.push([{ text: "⚙️ Настройка получателя", callback_data: "recipient_menu" }]);
-        }
-        buttons.push([{ text: "⬅️ Назад", callback_data: "back" }]);
-
-        await callApi("editMessageText", {
-          chat_id: cq.message.chat.id, message_id: cq.message.message_id,
-          text: `👤 <b>Профиль</b>\n\n🆔 ID: <code>${userId}</code>\n🔗 Username: @${cq.from.username || "нет"}\n🔑 Доступ: ${hasAcc ? "✅ есть" : "❌ нет"}\n👑 VIP: ${isVip ? "✅ активен" : "❌ нет"}`,
-          parse_mode: "HTML", reply_markup: { inline_keyboard: buttons }
-        }, BOT_TOKEN).catch(()=>{});
-        return new Response("OK");
-      }
-
-      // VIP
-      if (update.callback_query?.data === "buy_vip") {
-        const cq = update.callback_query;
-        await answerCallback(cq.id);
-        await callApi("sendInvoice", { chat_id: cq.message.chat.id, title: "VIP Подписка GarisOffer", description: "Вы получаете 100% от флора NFT", payload: `vip_access_${cq.from.id}`, provider_token: "", currency: "XTR", prices: [{ label: "VIP", amount: VIP_PRICE_STARS }] }, BOT_TOKEN);
-        return new Response("OK");
-      }
-
-      if (update.callback_query?.data === "vip_active") {
-        await answerCallback(update.callback_query.id, "У вас уже есть VIP!", true);
-        return new Response("OK");
-      }
-
-      // ВЫВОД ЧЕРЕЗ MINI APP
-      if (update.callback_query?.data === "request_withdraw") {
-        const cq = update.callback_query;
-        const isVip = Boolean(await kv.get(`vip:${cq.from.id}`));
-        await answerCallback(cq.id);
-
-        if (isVip) {
-          await callApi("editMessageText", {
-            chat_id: cq.message.chat.id, message_id: cq.message.message_id,
-            text: `👑 <b>У вас есть VIP!</b>\n\nВы получаете 100% от флора напрямую. Заявка на вывод вам не нужна!`,
-            parse_mode: "HTML", reply_markup: { inline_keyboard: [[{ text: "⬅️ Назад", callback_data: "profile" }]] }
-          }, BOT_TOKEN);
-        } else {
-          await callApi("editMessageText", {
-            chat_id: cq.message.chat.id, message_id: cq.message.message_id,
-            text: `💰 <b>Заявка на вывод (75%)</b>\n\nНажмите кнопку ниже, чтобы заполнить форму в приложении.`,
-            parse_mode: "HTML", 
-            reply_markup: { 
-              inline_keyboard: [
-                [{ text: "📝 Заполнить заявку", web_app: { url: `${url.origin}/withdraw_app?user=${cq.from.id}` } }],
-                [{ text: "⬅️ Назад", callback_data: "profile" }]
-              ] 
-            }
-          }, BOT_TOKEN);
-        }
-        return new Response("OK");
-      }
-
-      // ПРОВЕРКА УСЛОВИЙ
+      // ================= КНОПКИ =================
       if (update.callback_query?.data === "check_reqs") {
         const cq = update.callback_query;
         const res = await checkRequirements(cq.from.id);
@@ -301,7 +234,112 @@ export default {
         return new Response("OK");
       }
 
-      // НАЗАД
+      if (update.callback_query?.data === "parsers_menu") {
+        const cq = update.callback_query;
+        await answerCallback(cq.id);
+        await callApi("editMessageText", {
+          chat_id: cq.message.chat.id, message_id: cq.message.message_id,
+          text: `📦 <b>Парсеры подарков</b>\n\n🥇 <b>Парсер №1</b> — <a href="https://t.me/uzhunterssbot?start=ref_5151757168">uzhunterssbot</a>\n🥈 <b>Парсер №2</b> — <a href="https://t.me/GiftTracckk_bot">GiftTracckk_bot</a>`,
+          parse_mode: "HTML", disable_web_page_preview: true,
+          reply_markup: { inline_keyboard: [[{ text: "🥇 Парсер №1", url: "https://t.me/uzhunterssbot?start=ref_5151757168" }], [{ text: "🥈 Парсер №2", url: "https://t.me/GiftTracckk_bot" }], [{ text: "⬅️ Назад", callback_data: "back" }]] }
+        }, BOT_TOKEN);
+        return new Response("OK");
+      }
+
+      if (update.callback_query?.data === "show_demo") {
+        const cq = update.callback_query;
+        await answerCallback(cq.id, "👀 Пример ниже");
+        const demoText = `<b>Пользователь @gwrex предлагает Вам</b>\n\n<b>500 ⭐ Stars</b> за подарок <a href="https://t.me/nft/plushpepe-1">Plush Pepe #1</a>`;
+        await callApi("sendMessage", {
+          chat_id: cq.message.chat.id, text: demoText, parse_mode: "HTML", disable_web_page_preview: false,
+          reply_markup: { inline_keyboard: [[{ text: "Принять", callback_data: `acc|demo_123|500|stars|ru` }, { text: "Отклонить", callback_data: `dec|demo_123|500|stars|ru` }]] }
+        }, BOT_TOKEN);
+        return new Response("OK");
+      }
+
+      if (update.callback_query?.data === "how_to_offer") {
+        const cq = update.callback_query;
+        await answerCallback(cq.id);
+        await callApi("editMessageText", {
+          chat_id: cq.message.chat.id, message_id: cq.message.message_id,
+          text: `📝 <b>Как создать оффер:</b>\n\n<code>@${BOT_USERNAME} [подарок] [цена] [валюта] [язык]</code>\n\n<b>Пример:</b>\n<code>@${BOT_USERNAME} t.me/nft/plushpepe-1 500 stars ru</code>`,
+          parse_mode: "HTML", disable_web_page_preview: true, reply_markup: { inline_keyboard: [[{ text: "⬅️ Назад", callback_data: "back" }]] }
+        }, BOT_TOKEN);
+        return new Response("OK");
+      }
+
+      // ================= ПРОФИЛЬ (ОЧИЩЕН) =================
+      if (update.callback_query?.data === "profile") {
+        const cq = update.callback_query;
+        const userId = cq.from.id;
+        const hasAcc = await hasAccess(userId);
+        const isVip = Boolean(await kv.get(`vip:${userId}`));
+        await answerCallback(cq.id);
+
+        const buttons = [];
+        if (hasAcc) {
+          buttons.push([{ text: "⚙️ Настройка получателя", callback_data: "recipient_menu" }]);
+          if (!isVip) {
+            buttons.push([{ text: "👑 Получать NFT без гаранта (100%)", web_app: { url: `${url.origin}/pay_vip?user=${userId}` } }]);
+          } else {
+            buttons.push([{ text: "👑 VIP активен", callback_data: "vip_active" }]);
+          }
+        }
+        buttons.push([{ text: "⬅️ Назад", callback_data: "back" }]);
+
+        await callApi("editMessageText", {
+          chat_id: cq.message.chat.id, message_id: cq.message.message_id,
+          text: `👤 <b>Профиль</b>\n\n🆔 ID: <code>${userId}</code>\n🔗 Username: @${cq.from.username || "нет"}\n🔑 Доступ: ${hasAcc ? "✅ есть" : "❌ нет"}\n👑 VIP: ${isVip ? "✅ активен" : "❌ нет"}`,
+          parse_mode: "HTML", reply_markup: { inline_keyboard: buttons }
+        }, BOT_TOKEN);
+        return new Response("OK");
+      }
+
+      if (update.callback_query?.data === "vip_active") {
+        await answerCallback(update.callback_query.id, "У вас уже есть VIP!", true);
+        return new Response("OK");
+      }
+
+      if (update.callback_query?.data === "recipient_menu") {
+        const cq = update.callback_query;
+        const current = await kv.get(`recipient:${cq.from.id}`) || RELAYER_USERNAME;
+        await answerCallback(cq.id);
+        await callApi("editMessageText", {
+          chat_id: cq.message.chat.id, message_id: cq.message.message_id,
+          text: `⚙️ <b>Настройка получателя:</b>\n\nТекущий: <b>@${current}</b>\n\nПри нажатии «Передать подарок» откроется окно отправки на этот аккаунт.`,
+          parse_mode: "HTML", reply_markup: { inline_keyboard: [[{ text: "✏️ Изменить @username", callback_data: "edit_recipient" }], [{ text: "⬅️ Назад", callback_data: "profile" }]] }
+        }, BOT_TOKEN);
+        return new Response("OK");
+      }
+
+      if (update.callback_query?.data === "edit_recipient") {
+        const cq = update.callback_query;
+        await kv.put(`state:${cq.from.id}`, "awaiting_recipient");
+        await answerCallback(cq.id);
+        await callApi("sendMessage", { chat_id: cq.message.chat.id, text: `✏️ Отправьте новый юзернейм (без @).`, parse_mode: "HTML" }, BOT_TOKEN);
+        return new Response("OK");
+      }
+
+      // ОБРАБОТКА ВВОДА ЮЗЕРНЕЙМА
+      if (update.message?.text && kv) {
+        const state = await kv.get(`state:${update.message.from.id}`);
+        if (state === "awaiting_recipient") {
+          const input = update.message.text.trim().replace(/^@/, "");
+          if (!input || input.includes(" ")) {
+            await callApi("sendMessage", { chat_id: update.message.chat.id, text: `❌ Введите корректный юзернейм (без пробелов)`, parse_mode: "HTML" }, BOT_TOKEN);
+            return new Response("OK");
+          }
+          await kv.put(`recipient:${update.message.from.id}`, input.toLowerCase());
+          await kv.delete(`state:${update.message.from.id}`);
+          await callApi("sendMessage", { 
+            chat_id: update.message.chat.id, 
+            text: `✅ Получатель изменен на @${input}!\nТеперь все подарки по вашим офферам будут идти на этот аккаунт.`, 
+            reply_markup: { inline_keyboard: [[{ text: "👤 В профиль", callback_data: "profile" }]] } 
+          }, BOT_TOKEN);
+          return new Response("OK");
+        }
+      }
+
       if (update.callback_query?.data === "back") {
         const cq = update.callback_query;
         await answerCallback(cq.id);
@@ -309,18 +347,77 @@ export default {
         return new Response("OK");
       }
 
-      // ОПЛАТА ЗВЕЗДАМИ (VIP)
-      if (update.pre_checkout_query) {
-        await callApi("answerPreCheckoutQuery", { pre_checkout_query_id: update.pre_checkout_query.id, ok: true }, BOT_TOKEN);
+      // ================= INLINE ОФФЕР =================
+      if (update.inline_query) {
+        const iq = update.inline_query;
+        if (!(await hasAccess(iq.from.id))) return new Response("OK"); 
+        const query = iq.query.trim();
+        
+        if (!query) {
+          await callApi("answerInlineQuery", { inline_query_id: iq.id, results: [{ type: "article", id: "step1", title: "🎁 Шаг 1: Введите подарок", description: "Например: t.me/nft/plushpepe-1", input_message_content: { message_text: "Шаг 1" } }], cache_time: 0 }, BOT_TOKEN);
+          return new Response("OK");
+        }
+        const parts = query.split(/\s+/);
+        if (parts.length === 1) {
+          await callApi("answerInlineQuery", { inline_query_id: iq.id, results: [{ type: "article", id: "step2", title: "💰 Шаг 2: Введите цену", description: `Подарок: ${parts[0]}. Добавьте цену.`, input_message_content: { message_text: "Шаг 2" } }], cache_time: 0 }, BOT_TOKEN);
+          return new Response("OK");
+        }
+        if (parts.length === 2) {
+          await callApi("answerInlineQuery", { inline_query_id: iq.id, results: [{ type: "article", id: "step3", title: "💎 Шаг 3: Введите валюту", description: `Цена: ${parts[1]}. Введите валюту.`, input_message_content: { message_text: "Шаг 3" } }], cache_time: 0 }, BOT_TOKEN);
+          return new Response("OK");
+        }
+        if (parts.length === 3) {
+          await callApi("answerInlineQuery", { inline_query_id: iq.id, results: [{ type: "article", id: "step4", title: "🌐 Шаг 4: Введите язык", description: `Введите язык (ru, en, cn, ar).`, input_message_content: { message_text: "Шаг 4" } }], cache_time: 0 }, BOT_TOKEN);
+          return new Response("OK");
+        }
+
+        const built = buildOfferFromQuery(iq);
+        const customRecipient = await kv.get(`recipient:${iq.from.id}`) || RELAYER_USERNAME;
+        built.offer.targetReceiver = customRecipient;
+        if (kv) await kv.put(`offer:${built.offerId}`, JSON.stringify(built.offer), { expirationTtl: 86400 });
+
+        await callApi("answerInlineQuery", {
+          inline_query_id: iq.id,
+          results: [{ type: "article", id: "1", title: built.title, description: built.description, input_message_content: { message_text: built.text, parse_mode: "HTML", disable_web_page_preview: false }, reply_markup: { inline_keyboard: [[{ text: built.btnAccept, callback_data: `acc|${built.offerId}|${built.offer.amount}|${built.offer.currencyType}|${built.offer.lang}` }, { text: built.btnDecline, callback_data: `dec|${built.offerId}|${built.offer.amount}|${built.offer.currencyType}|${built.offer.lang}` }]] } }],
+          cache_time: 0,
+        }, BOT_TOKEN);
         return new Response("OK");
       }
-      if (update.message?.successful_payment) {
-        const userId = update.message.from.id;
-        const payload = update.message.successful_payment.invoice_payload;
+
+      // ================= ACC / DEC =================
+      if (update.callback_query?.data?.startsWith("acc|") || update.callback_query?.data?.startsWith("dec|")) {
+        const cq = update.callback_query;
+        const [action, offerId, amount, currencyType, lang] = cq.data.split("|");
+        const isDemo = offerId === "demo_123";
+        let finalUrl = `https://t.me/${RELAYER_USERNAME}`;
         
-        if (payload.startsWith("vip_access_")) {
-          await kv.put(`vip:${userId}`, "true");
-          await callApi("sendMessage", { chat_id: userId, text: `👑 <b>VIP активирован!</b>\n\nТеперь 100% от флора ваших NFT идут напрямую вам.`, parse_mode: "HTML" }, BOT_TOKEN);
+        if (!isDemo && kv) {
+          const saved = await kv.get(`offer:${offerId}`);
+          if (saved) {
+             const offer = JSON.parse(saved);
+             finalUrl = offer.giftLink + (offer.targetReceiver ? `?startapp=${offer.targetReceiver}` : "");
+          }
+        }
+        
+        const displayCurrency = currencyType === "gram" ? "💎 Gram" : currencyType === "rub" ? "₽ Rub" : "⭐ Stars";
+        const L = (ru, en, cn, ar) => lang === "en" ? en : lang === "cn" ? cn : lang === "ar" ? ar : ru;
+        let newText, newMarkup;
+
+        if (action === "acc") {
+          await answerCallback(cq.id, L("Оффер принят ✅", "Offer accepted ✅", "已接受报价 ✅", "تم قبول العرض ✅"), true);
+          newText = L(`✅ <b>Принято</b>\n\nЧтобы получить <b>${amount} ${displayCurrency}</b>, передайте подарок продавцу.`, `✅ <b>Accepted</b>\n\nTo receive <b>${amount} ${displayCurrency}</b>, send the gift to the seller.`, `✅ <b>已接受</b>\n\n要获得 <b>${amount} ${displayCurrency}</b>，请将礼物发送给卖家。`, `✅ <b>مقبول</b>\n\nلتلقي <b>${amount} ${displayCurrency}</b>，请将礼物发送给卖家。`);
+          newMarkup = { inline_keyboard: [[{ text: L("Передать подарок", "Send Gift", "发送礼物", "إرسال الهدية"), url: finalUrl }]] };
+          if (isDemo) newText = `✅ <b>Это был демо-оффер!</b>`;
+        } else {
+          await answerCallback(cq.id, L("Оффер отклонен ❌", "Offer declined ❌", "已拒绝报价 ❌", "تم رفض العرض ❌"), true);
+          newText = L("❌ <b>Отклонено</b>", "❌ <b>Declined</b>", "❌ <b>已拒绝</b>", "❌ <b>مرفوض</b>");
+          newMarkup = { inline_keyboard: [] };
+        }
+
+        if (cq.inline_message_id) {
+          try { await callApi("editMessageText", { inline_message_id: cq.inline_message_id, text: newText, parse_mode: "HTML", reply_markup: newMarkup, disable_web_page_preview: true }, BOT_TOKEN); } catch (e) {}
+        } else if (cq.message) {
+          try { await callApi("editMessageText", { chat_id: cq.message.chat.id, message_id: cq.message.message_id, text: newText, parse_mode: "HTML", reply_markup: newMarkup, disable_web_page_preview: true }, BOT_TOKEN); } catch (e) {}
         }
         return new Response("OK");
       }
@@ -464,7 +561,7 @@ function buildOfferFromQuery(iq) {
   if (currencyStr.includes("gram") || currencyStr.includes("ton")) { currencyType = "gram"; cur = "💎 Gram"; }
   else if (currencyStr.includes("rub") || currencyStr.includes("руб")) { currencyType = "rub"; cur = "₽ Rub"; }
 
-  const targetReceiver = iq.from.username || "gwrex";
+  const targetReceiver = iq.from.username || RELAYER_USERNAME;
   const senderUsername = iq.from.username || "gwrex";
   const L = (ru, en, cn, ar) => lang === "en" ? en : lang === "cn" ? cn : lang === "ar" ? ar : ru;
   
