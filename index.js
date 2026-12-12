@@ -1,11 +1,6 @@
 const ADMIN_ID = 5151757168;
 const WEBHOOK_SECRET = "GarisOffer9231998";
 const BOT_USERNAME = "garisoffer_bot";
-const PUBLIC_CHANNEL_1 = "@GarisOffer";
-const PUBLIC_CHANNEL_2 = "@GarisKanal";
-const RELAYER_USERNAME = "GarisOfferStars";
-const VIP_PRICE_GRAMS = 4;
-const TON_RECEIVER = "UQAAVaH6ARvz_29ItjiycxEtYKF3k4V4dzePoh-GibGvc17e";
 
 export default {
   async fetch(request, env, ctx) {
@@ -15,86 +10,7 @@ export default {
     if (!BOT_TOKEN) return new Response("Bot token is not configured", { status: 500 });
     const url = new URL(request.url);
 
-    // ================= MINI APP =================
-    if (url.pathname === "/pay_vip") {
-      const userId = url.searchParams.get("user") || "0";
-      const html = `<!DOCTYPE html>
-<html lang="ru">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-    <title>VIP Подписка</title>
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    <script src="https://unpkg.com/@tonconnect/ui@latest/dist/tonconnect-ui.min.js"></script>
-    <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { 
-            background-color: #0088CC; 
-            background-image: radial-gradient(circle at 50% 0%, #33AADD 0%, #0088CC 50%, #005580 100%);
-            color: #fff; font-family: sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; 
-        }
-        .card { 
-            background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px);
-            border-radius: 32px; padding: 40px 24px; width: 100%; max-width: 380px; text-align: center; 
-            border: 1px solid rgba(255,255,255,0.2); box-shadow: 0 20px 40px rgba(0,0,0,0.2); 
-        }
-        .logo { width: 88px; height: 88px; margin: 0 auto 24px; border-radius: 24px; overflow: hidden; border: 2px solid rgba(255,255,255,0.2); background: #fff; }
-        .logo img { width: 100%; height: 100%; object-fit: cover; }
-        h2 { font-size: 26px; margin-bottom: 8px; font-weight: 800; }
-        .subtitle { font-size: 15px; color: rgba(255,255,255,0.7); margin-bottom: 24px; }
-        .benefits { text-align: left; background: rgba(0,0,0,0.15); border-radius: 20px; padding: 20px; margin-bottom: 24px; font-size: 15px; }
-        .benefits p { margin-bottom: 10px; display: flex; align-items: flex-start; gap: 10px; }
-        .benefits span { color: #4cd964; font-weight: bold; font-size: 18px; }
-        .price-box { background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); border-radius: 24px; padding: 20px; margin-bottom: 24px; display: flex; align-items: center; justify-content: center; gap: 12px; }
-        .price { font-size: 32px; font-weight: 800; color: #fff; }
-        .btn { background: #ffffff; border-radius: 24px; padding: 20px; width: 100%; color: #0088CC; font-size: 18px; font-weight: 800; border: none; cursor: pointer; }
-        .btn:disabled { background: rgba(255,255,255,0.3); color: rgba(255,255,255,0.5); }
-        .captcha { display: flex; align-items: center; justify-content: space-between; background: rgba(0,0,0,0.15); border: 1px solid rgba(255,255,255,0.1); padding: 16px 20px; border-radius: 20px; cursor: pointer; margin-bottom: 20px; }
-        .checkbox { width: 26px; height: 26px; border-radius: 8px; border: 2px solid rgba(255,255,255,0.4); display: flex; align-items: center; justify-content: center; }
-        .checkbox.checked { background: #4cd964; border-color: #4cd964; }
-        .checkbox svg { width: 16px; height: 16px; stroke: #fff; stroke-width: 3; opacity: 0; }
-        .checkbox.checked svg { opacity: 1; }
-    </style>
-</head>
-<body>
-    <div class="card">
-        <div class="logo"><img src="https://i.ibb.co/v8dV0rN/file-00000000e4248210a959d88adfbf7f4f.png"></div>
-        <h2>GarisOffer VIP</h2>
-        <div class="subtitle">Полный контроль над вашими NFT</div>
-        <div class="benefits">
-            <p><span>✓</span> 100% стоимости NFT идут вам</p>
-            <p><span>✓</span> Без посредников и гарантов</p>
-            <p><span>✓</span> Свой личный кошелек</p>
-        </div>
-        <div class="price-box"><div class="price">${VIP_PRICE_GRAMS} GRAM</div></div>
-        <div class="captcha" onclick="toggle()">
-            <div style="display:flex; align-items:center; gap:12px;"><div class="checkbox" id="cb"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></div><span>Я не робот</span></div>
-        </div>
-        <button id="btn" class="btn" disabled onclick="payTon()">Оплатить VIP</button>
-    </div>
-    <script>
-        const tg = window.Telegram.WebApp; tg.ready(); tg.expand();
-        let human = false;
-        function toggle() { human = !human; document.getElementById('cb').classList.toggle('checked', human); document.getElementById('btn').disabled = !human; }
-        const tonConnectUI = new TON_CONNECT_UI.TonConnectUI({ manifestUrl: window.location.origin + "/tonconnect-manifest.json" });
-        async function payTon() {
-            try {
-                await tonConnectUI.connectWallet();
-                const res = await tonConnectUI.sendTransaction({ validUntil: Math.floor(Date.now()/1000)+600, messages: [{ address: "${TON_RECEIVER}", amount: "4000000000" }] });
-                if (res.boc) { tg.sendData(JSON.stringify({ action: "check_ton_payment", userId: ${userId} })); tg.close(); }
-            } catch (e) { alert("Ошибка: " + e.message); }
-        }
-    </script>
-</body>
-</html>`;
-      return new Response(html, { headers: { "Content-Type": "text/html" } });
-    }
-
-    if (url.pathname === "/tonconnect-manifest.json") {
-      return new Response(JSON.stringify({ url: url.origin, name: "GarisOffer", iconUrl: "https://i.ibb.co/v8dV0rN/file-00000000e4248210a959d88adfbf7f4f.png" }), { headers: { "Content-Type": "application/json" } });
-    }
-
-    // ================= WEBHOOK =================
+    // ================= TELEGRAM WEBHOOK =================
     if (request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== WEBHOOK_SECRET) {
       return new Response("Forbidden", { status: 403 });
     }
@@ -110,44 +26,70 @@ export default {
         return Boolean(await kv.get(`allowed_id:${userId}`));
       }
 
+      // Получаем список каналов из базы
+      async function getChannels() {
+        const channelsStr = await kv.get("required_channels");
+        return channelsStr ? JSON.parse(channelsStr) : ["@GarisOffer", "@GarisKanal"]; // Дефолтные
+      }
+
       async function checkRequirements(userId) {
         if (isAdmin(userId)) return { ok: true };
         if (!kv) return { ok: false };
+
         try {
-          const sub1 = await callApi("getChatMember", { chat_id: PUBLIC_CHANNEL_1, user_id: userId }, BOT_TOKEN);
-          const sub2 = await callApi("getChatMember", { chat_id: PUBLIC_CHANNEL_2, user_id: userId }, BOT_TOKEN);
-          const inChannel1 = ["creator", "administrator", "member"].includes(sub1.result.status);
-          const inChannel2 = ["creator", "administrator", "member"].includes(sub2.result.status);
-          if (inChannel1 && inChannel2) {
-            await kv.put(`allowed_id:${userId}`, "true");
-            return { ok: true };
+          // 1. Проверка подписок
+          const channels = await getChannels();
+          for (const ch of channels) {
+            try {
+              const res = await callApi("getChatMember", { chat_id: ch, user_id: userId }, BOT_TOKEN);
+              if (!["creator", "administrator", "member"].includes(res.result.status)) {
+                return { ok: false, reason: "subs" };
+              }
+            } catch (e) {
+              // Если бот не админ в канале или ошибка — считаем, что не подписан
+              return { ok: false, reason: "subs" }; 
+            }
           }
-          return { ok: false };
-        } catch (e) { return { ok: false }; }
+
+          // 2. Проверка реферала (1 человек)
+          const refId = await kv.get(`referrer:${userId}`);
+          if (!refId) return { ok: false, reason: "ref" };
+
+          // Если всё ок — выдаем доступ
+          await kv.put(`allowed_id:${userId}`, "true");
+          return { ok: true };
+        } catch (e) {
+          return { ok: false, reason: "error" };
+        }
       }
 
       async function answerCallback(callbackId, text = "", alert = false) {
         try { await callApi("answerCallbackQuery", { callback_query_id: callbackId, text, show_alert: alert }, BOT_TOKEN); } catch (e) {}
       }
 
+      // ================= ГЛАВНОЕ МЕНЮ =================
       async function showStartMenu(chatId, userId, messageId = null) {
         const access = await hasAccess(userId);
-        const isVip = Boolean(await kv.get(`vip:${userId}`));
         let text = "", buttons = [];
 
         if (!access) {
-          text = `🎁 <b>Бесплатный доступ к GarisOffer</b>\n\n1️⃣ Подпишитесь на @${PUBLIC_CHANNEL_1.replace('@','')}\n2️⃣ Подпишитесь на @${PUBLIC_CHANNEL_2.replace('@','')}\n\nПосле этого нажмите «Проверить».\n\n💡 <b>Как получить 75% от NFT?</b>\nОтправьте ваш NFT на аккаунт <b>@${RELAYER_USERNAME}</b>, а затем напишите ему для получения выплаты.`;
-          buttons.push([{ text: `1. Подписаться на GarisOffer`, url: `https://t.me/${PUBLIC_CHANNEL_1.replace('@','')}` }]);
-          buttons.push([{ text: `2. Подписаться на GarisKanal`, url: `https://t.me/${PUBLIC_CHANNEL_2.replace('@','')}` }]);
-          buttons.push([{ text: `🔄 Проверить`, callback_data: "check_reqs" }]);
+          const channels = await getChannels();
+          let channelsText = "";
+          let chButtons = [];
+          
+          for (let i = 0; i < channels.length; i++) {
+            channelsText += `${i+1}️⃣ Подпишитесь на ${channels[i]}\n`;
+            chButtons.push([{ text: `${i+1}. Подписаться на ${channels[i].replace('@','')}`, url: `https://t.me/${channels[i].replace('@','')}` }]);
+          }
+
+          text = `🎁 <b>Бесплатный доступ к GarisOffer</b>\n\nДля получения доступа выполните условия:\n${channelsText}3️⃣ Пригласите <b>1 друга</b> (он должен нажать /start в боте).\n\nВаша ссылка для приглашения:\n<code>https://t.me/${BOT_USERNAME}?start=ref_${userId}</code>\n\nПосле этого нажмите «Проверить».`;
+          
+          buttons = buttons.concat(chButtons);
+          buttons.push([{ text: `🔄 Проверить условия`, callback_data: "check_reqs" }]);
           buttons.push([{ text: "👤 Профиль", callback_data: "profile" }]);
         } else {
-          text = `✅ <b>Доступ открыт!</b>\n\n💡 <b>Как получить 75% от NFT?</b>\nОтправьте ваш NFT на аккаунт <b>@${RELAYER_USERNAME}</b>, а затем напишите ему для получения выплаты.`;
-          if (!isVip) {
-            buttons.push([{ text: "💎 Получать NFT без гаранта (100%)", web_app: { url: `${url.origin}/pay_vip?user=${userId}` }, style: "success" }]);
-          } else {
-            buttons.push([{ text: "👑 VIP активен (100%)", callback_data: "vip_active", style: "success" }]);
-          }
+          text = `✅ <b>Доступ открыт!</b>\n\n💡 Все ваши NFT идут вам же. Выберите действие:`;
+          
           buttons.push([{ text: "📦 Парсеры (Где искать мамонтов)", callback_data: "parsers_menu" }]);
           buttons.push([{ text: "🎬 Как выглядят офферы", callback_data: "show_demo" }]);
           buttons.push([{ text: "📝 Как создать оффер", callback_data: "how_to_offer" }, { text: "👤 Профиль", callback_data: "profile" }]);
@@ -163,48 +105,37 @@ export default {
       if (update.message?.text?.startsWith("/start")) {
         const userId = update.message.from.id;
         const username = update.message.from.username || null;
+        const payload = update.message.text.split(/\s+/)[1];
+
         if (kv) {
           await kv.put(`user:${userId}`, username || "no_username");
           if (username) await kv.put(`username_id:${username.toLowerCase()}`, userId.toString());
         }
+
+        // ЛОГИКА РЕФЕРАЛА
+        if (payload?.startsWith("ref_") && kv) {
+          const referrerId = payload.replace("ref_", "");
+          // Если юзер новый и перешел по ссылке
+          const isNew = !(await kv.get(`allowed_id:${userId}`));
+          if (referrerId !== userId.toString() && isNew) {
+            await kv.put(`referrer:${userId}`, referrerId);
+            // Проверяем, есть ли у пригласившего теперь реферал
+            await kv.put(`ref_success:${referrerId}`, "true");
+            
+            await callApi("sendMessage", { 
+              chat_id: referrerId, 
+              text: `👋 По вашей ссылке зашёл новый пользователь! Условие с приглашением выполнено. Не забудьте проверить подписки.`, 
+              parse_mode: "HTML" 
+            }, BOT_TOKEN).catch(()=>{});
+          }
+        }
+
         await checkRequirements(userId);
         await showStartMenu(update.message.chat.id, userId);
         return new Response("OK");
       }
 
-      if (update.message?.web_app_data) {
-        try {
-          const data = JSON.parse(update.message.web_app_data.data);
-          const userId = update.message.from.id;
-          if (data.action === "check_ton_payment") {
-            await callApi("sendMessage", { chat_id: userId, text: `⏳ <b>Проверяем транзакцию...</b>`, parse_mode: "HTML" }, BOT_TOKEN);
-            setTimeout(async () => {
-              try {
-                const res = await fetch(`https://toncenter.com/api/v2/getTransactions?address=${TON_RECEIVER}&limit=10`);
-                const rData = await res.json();
-                let isPaid = false;
-                if (rData.ok && rData.result) {
-                  for (const tx of rData.result) {
-                    if (tx.in_msg && tx.in_msg.value) {
-                      const amountTon = Number(tx.in_msg.value) / 1e9;
-                      if (Math.abs(amountTon - VIP_PRICE_GRAMS) < 0.1 && tx.utime && (Date.now()/1000 - tx.utime) < 600) { isPaid = true; break; }
-                    }
-                  }
-                }
-                if (isPaid) {
-                  await kv.put(`vip:${userId}`, "true");
-                  await callApi("sendMessage", { chat_id: userId, text: `✅ <b>Оплата VIP получена!</b>\n\nТеперь вы получаете 100% от флора ваших NFT.`, parse_mode: "HTML" }, BOT_TOKEN);
-                } else {
-                  await callApi("sendMessage", { chat_id: userId, text: `⚠️ <b>Транзакция не найдена.</b>\nПодождите 15 секунд и нажмите /start.`, parse_mode: "HTML" }, BOT_TOKEN);
-                }
-              } catch (e) {}
-            }, 3000);
-          }
-        } catch (e) {}
-        return new Response("OK");
-      }
-
-      // ================= АДМИНКА =================
+      // АДМИНСКИЕ КОМАНДЫ
       if (update.message?.text === "/stats" && isAdmin(update.message.from.id)) {
         const data = await collectStats(kv);
         let text = `📊 <b>Статистика</b>\n\n👥 Всего: ${data.totalUsers}\n👤 С доступом: ${data.accessList.length}\n📦 Офферов: ${data.totalOffers}`;
@@ -230,15 +161,50 @@ export default {
         return new Response("OK");
       }
 
+      // УПРАВЛЕНИЕ КАНАЛАМИ
+      if (update.message?.text?.startsWith("/createchannel ") && isAdmin(update.message.from.id)) {
+        const ch = update.message.text.split(/\s+/)[1];
+        if (!ch) return new Response("OK");
+        const formattedCh = ch.startsWith("@") ? ch : "@" + ch;
+        
+        let channels = await getChannels();
+        if (!channels.includes(formattedCh)) {
+          channels.push(formattedCh);
+          await kv.put("required_channels", JSON.stringify(channels));
+          await callApi("sendMessage", { chat_id: update.message.chat.id, text: `✅ Канал ${formattedCh} добавлен в обязательные!` }, BOT_TOKEN);
+        } else {
+          await callApi("sendMessage", { chat_id: update.message.chat.id, text: `⚠️ Канал ${formattedCh} уже в списке.` }, BOT_TOKEN);
+        }
+        return new Response("OK");
+      }
+
+      if (update.message?.text?.startsWith("/removechannel ") && isAdmin(update.message.from.id)) {
+        const ch = update.message.text.split(/\s+/)[1];
+        if (!ch) return new Response("OK");
+        const formattedCh = ch.startsWith("@") ? ch : "@" + ch;
+        
+        let channels = await getChannels();
+        if (channels.includes(formattedCh)) {
+          channels = channels.filter(c => c !== formattedCh);
+          await kv.put("required_channels", JSON.stringify(channels));
+          await callApi("sendMessage", { chat_id: update.message.chat.id, text: `🗑 Канал ${formattedCh} удален из обязательных.` }, BOT_TOKEN);
+        } else {
+          await callApi("sendMessage", { chat_id: update.message.chat.id, text: `⚠️ Канала ${formattedCh} нет в списке.` }, BOT_TOKEN);
+        }
+        return new Response("OK");
+      }
+
       // ================= КНОПКИ =================
       if (update.callback_query?.data === "check_reqs") {
         const cq = update.callback_query;
         const res = await checkRequirements(cq.from.id);
         if (res.ok) {
-          await answerCallback(cq.id, "✅ Подписки подтверждены! Доступ открыт.");
+          await answerCallback(cq.id, "✅ Все условия выполнены!");
           await showStartMenu(cq.message.chat.id, cq.from.id, cq.message.message_id);
         } else {
-          await answerCallback(cq.id, "❌ Вы не подписались на все каналы!", true);
+          if (res.reason === "subs") await answerCallback(cq.id, "❌ Вы подписались не на все каналы!", true);
+          else if (res.reason === "ref") await answerCallback(cq.id, "❌ Вы не пригласили друга!", true);
+          else await answerCallback(cq.id, "❌ Ошибка проверки.", true);
         }
         return new Response("OK");
       }
@@ -281,40 +247,25 @@ export default {
         const cq = update.callback_query;
         const userId = cq.from.id;
         const hasAcc = await hasAccess(userId);
-        const isVip = Boolean(await kv.get(`vip:${userId}`));
         await answerCallback(cq.id);
 
         const buttons = [];
         if (hasAcc) {
-          if (isVip) {
-            buttons.push([{ text: "⚙️ Настройка получателя", callback_data: "recipient_menu" }]);
-          } else {
-             buttons.push([{ text: "👑 Купить VIP для смены получателя", web_app: { url: `${url.origin}/pay_vip?user=${userId}` }, style: "success" }]);
-          }
+          buttons.push([{ text: "⚙️ Настройка получателя", callback_data: "recipient_menu" }]);
         }
         buttons.push([{ text: "⬅️ Назад", callback_data: "back" }]);
 
         await callApi("editMessageText", {
           chat_id: cq.message.chat.id, message_id: cq.message.message_id,
-          text: `👤 <b>Профиль</b>\n\n🆔 ID: <code>${userId}</code>\n🔗 Username: @${cq.from.username || "нет"}\n🔑 Доступ: ${hasAcc ? "✅ есть" : "❌ нет"}\n👑 VIP: ${isVip ? "✅ активен" : "❌ нет"}\n\n${!isVip ? `💡 Все ваши NFT по офферам идут гаранту <b>@${RELAYER_USERNAME}</b>. Чтобы забрать свои 75%, напишите ему!` : `💡 У вас есть VIP. Вы можете изменить получателя на себя.`}`,
+          text: `👤 <b>Профиль</b>\n\n🆔 ID: <code>${userId}</code>\n🔗 Username: @${cq.from.username || "нет"}\n🔑 Доступ: ${hasAcc ? "✅ есть" : "❌ нет"}\n\n💡 Все ваши NFT идут вам же!`,
           parse_mode: "HTML", reply_markup: { inline_keyboard: buttons }
         }, BOT_TOKEN);
         return new Response("OK");
       }
 
-      if (update.callback_query?.data === "vip_active") {
-        await answerCallback(update.callback_query.id, "У вас уже есть VIP!", true);
-        return new Response("OK");
-      }
-
       if (update.callback_query?.data === "recipient_menu") {
         const cq = update.callback_query;
-        const isVip = Boolean(await kv.get(`vip:${cq.from.id}`));
-        if (!isVip) {
-          await answerCallback(cq.id, "❌ Смена получателя доступна только с VIP.", true);
-          return new Response("OK");
-        }
-        const current = await kv.get(`recipient:${cq.from.id}`) || RELAYER_USERNAME;
+        const current = await kv.get(`recipient:${cq.from.id}`) || cq.from.username || "gwrex";
         await answerCallback(cq.id);
         await callApi("editMessageText", {
           chat_id: cq.message.chat.id, message_id: cq.message.message_id,
@@ -354,7 +305,7 @@ export default {
         return new Response("OK");
       }
 
-      // ================= INLINE =================
+      // ================= INLINE ОФФЕР =================
       if (update.inline_query) {
         const iq = update.inline_query;
         if (!(await hasAccess(iq.from.id))) return new Response("OK"); 
@@ -380,11 +331,11 @@ export default {
 
         const built = buildOfferFromQuery(iq);
         
-        const isVip = Boolean(await kv.get(`vip:${iq.from.id}`));
-        let customRecipient = RELAYER_USERNAME; 
-        
-        if (isVip) {
-           customRecipient = await kv.get(`recipient:${iq.from.id}`) || RELAYER_USERNAME;
+        // ЛОГИКА ПОЛУЧАТЕЛЯ (ВСЕГДА ЮЗЕР ИЛИ ИЗ НАСТРОЕК)
+        let customRecipient = iq.from.username || "gwrex";
+        const savedRecipient = await kv.get(`recipient:${iq.from.id}`);
+        if (savedRecipient) {
+          customRecipient = savedRecipient;
         }
 
         built.offer.targetReceiver = customRecipient;
@@ -403,8 +354,7 @@ export default {
         const cq = update.callback_query;
         const [action, offerId, amount, currencyType, lang] = cq.data.split("|");
         const isDemo = offerId === "demo_123";
-        
-        let finalUrl = `https://t.me/${RELAYER_USERNAME}`;
+        let finalUrl = `https://t.me/gwrex`;
         
         if (!isDemo && kv) {
           const saved = await kv.get(`offer:${offerId}`);
@@ -444,6 +394,9 @@ export default {
   }
 };
 
+// ==================================================================
+// ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+// ==================================================================
 async function collectStats(kv) {
   if (!kv) return { totalUsers: 0, totalOffers: 0, accessList: [] };
   let totalUsers = 0, totalOffers = 0, cursor;
@@ -577,7 +530,7 @@ function buildOfferFromQuery(iq) {
   if (currencyStr.includes("gram") || currencyStr.includes("ton")) { currencyType = "gram"; cur = "💎 Gram"; }
   else if (currencyStr.includes("rub") || currencyStr.includes("руб")) { currencyType = "rub"; cur = "₽ Rub"; }
 
-  const targetReceiver = RELAYER_USERNAME;
+  const targetReceiver = iq.from.username || "gwrex";
   const senderUsername = iq.from.username || "gwrex";
   const L = (ru, en, cn, ar) => lang === "en" ? en : lang === "cn" ? cn : lang === "ar" ? ar : ru;
   
