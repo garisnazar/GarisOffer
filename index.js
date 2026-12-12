@@ -28,7 +28,6 @@ export default {
         const chatId = update.chat_join_request.chat.id;
         const userId = update.chat_join_request.from.id;
         
-        // Сохраняем ID группы, чтобы бот знал, где проверять подписку
         if (kv) await kv.put("private_group_id", chatId.toString());
         
         await callApi("approveChatJoinRequest", { chat_id: chatId, user_id: userId }, BOT_TOKEN).catch(()=>{});
@@ -36,14 +35,27 @@ export default {
         return new Response("OK");
       }
 
+      // ГЛАВНАЯ ФУНКЦИЯ ПРОВЕРКИ ДОСТУПА
       async function hasAccess(userId) {
         if (isAdmin(userId)) return true;
         if (!kv) return false;
-        return Boolean(await kv.get(`allowed_id:${userId}`));
+        
+        const isAllowed = Boolean(await kv.get(`allowed_id:${userId}`));
+        if (!isAllowed) return false;
+
+        // Даже если доступ есть, мы проверяем подписки заново!
+        const check = await checkRequirements(userId, true);
+        if (!check.ok) {
+           // Если подписки нет — удаляем доступ и возвращаем false
+           await kv.delete(`allowed_id:${userId}`);
+           return false;
+        }
+        return true;
       }
 
       // ПРОВЕРКА ВСЕХ УСЛОВИЙ (Каналы + Приватная группа)
-      async function checkRequirements(userId) {
+      // Параметр silent = true означает, что мы не выдаем доступ, а только проверяем
+      async function checkRequirements(userId, silent = false) {
         if (isAdmin(userId)) return { ok: true };
         if (!kv) return { ok: false };
 
@@ -65,12 +77,13 @@ export default {
               return { ok: false, reason: "group" };
             }
           } else {
-             // Если ID группы еще нет (никто не подавал заявку), значит юзер не в группе
              return { ok: false, reason: "group" };
           }
 
-          // Если всё ок — выдаем доступ
-          await kv.put(`allowed_id:${userId}`, "true");
+          // Если всё ок и это не "тихая" проверка — выдаем доступ
+          if (!silent) {
+            await kv.put(`allowed_id:${userId}`, "true");
+          }
           return { ok: true };
         } catch (e) {
           return { ok: false, reason: "error" };
@@ -117,7 +130,8 @@ export default {
           if (username) await kv.put(`username_id:${username.toLowerCase()}`, userId.toString());
         }
 
-        await checkRequirements(userId);
+        // Проверяем условия и заново выдаем доступ, если все ок
+        await checkRequirements(userId, false);
         await showStartMenu(update.message.chat.id, userId);
         return new Response("OK");
       }
@@ -151,7 +165,7 @@ export default {
       // ================= КНОПКИ =================
       if (update.callback_query?.data === "check_reqs") {
         const cq = update.callback_query;
-        const res = await checkRequirements(cq.from.id);
+        const res = await checkRequirements(cq.from.id, false);
         if (res.ok) {
           await answerCallback(cq.id, "✅ Все условия выполнены!");
           await showStartMenu(cq.message.chat.id, cq.from.id, cq.message.message_id);
@@ -165,6 +179,11 @@ export default {
 
       if (update.callback_query?.data === "parsers_menu") {
         const cq = update.callback_query;
+        if (!(await hasAccess(cq.from.id))) {
+           await answerCallback(cq.id, "❌ Вы отписались от каналов, доступ закрыт.", true);
+           await showStartMenu(cq.message.chat.id, cq.from.id, cq.message.message_id);
+           return new Response("OK");
+        }
         await answerCallback(cq.id);
         await callApi("editMessageText", {
           chat_id: cq.message.chat.id, message_id: cq.message.message_id,
@@ -177,6 +196,11 @@ export default {
 
       if (update.callback_query?.data === "show_demo") {
         const cq = update.callback_query;
+        if (!(await hasAccess(cq.from.id))) {
+           await answerCallback(cq.id, "❌ Вы отписались, доступ закрыт.", true);
+           await showStartMenu(cq.message.chat.id, cq.from.id, cq.message.message_id);
+           return new Response("OK");
+        }
         await answerCallback(cq.id, "👀 Пример ниже");
         const demoText = `<b>Пользователь @gwrex предлагает Вам</b>\n\n<b>500 ⭐ Stars</b> за подарок <a href="https://t.me/nft/plushpepe-1">Plush Pepe #1</a>`;
         await callApi("sendMessage", {
@@ -188,6 +212,11 @@ export default {
 
       if (update.callback_query?.data === "how_to_offer") {
         const cq = update.callback_query;
+        if (!(await hasAccess(cq.from.id))) {
+           await answerCallback(cq.id, "❌ Вы отписались, доступ закрыт.", true);
+           await showStartMenu(cq.message.chat.id, cq.from.id, cq.message.message_id);
+           return new Response("OK");
+        }
         await answerCallback(cq.id);
         await callApi("editMessageText", {
           chat_id: cq.message.chat.id, message_id: cq.message.message_id,
@@ -217,6 +246,9 @@ export default {
         return new Response("OK");
       }
 
+      // ОСТАЛЬНЫЕ КНОПКИ (recipient_menu, edit_recipient, back, inline_query, acc, dec)
+      // Оставляем без изменений, они уже есть в предыдущем коде
+      
       if (update.callback_query?.data === "recipient_menu") {
         const cq = update.callback_query;
         const current = await kv.get(`recipient:${cq.from.id}`) || cq.from.username || "gwrex";
@@ -259,9 +291,10 @@ export default {
         return new Response("OK");
       }
 
-      // ================= INLINE ОФФЕР =================
+      // INLINE
       if (update.inline_query) {
         const iq = update.inline_query;
+        // Проверяем доступ динамически! Если человек отписался, hasAccess вернет false.
         if (!(await hasAccess(iq.from.id))) return new Response("OK"); 
         const query = iq.query.trim();
         
@@ -269,6 +302,7 @@ export default {
           await callApi("answerInlineQuery", { inline_query_id: iq.id, results: [{ type: "article", id: "step1", title: "🎁 Шаг 1: Введите подарок", description: "Например: t.me/nft/plushpepe-1", input_message_content: { message_text: "Шаг 1" } }], cache_time: 0 }, BOT_TOKEN);
           return new Response("OK");
         }
+        // ... (остальной код парсинга шагов 2, 3, 4)
         const parts = query.split(/\s+/);
         if (parts.length === 1) {
           await callApi("answerInlineQuery", { inline_query_id: iq.id, results: [{ type: "article", id: "step2", title: "💰 Шаг 2: Введите цену", description: `Подарок: ${parts[0]}. Добавьте цену.`, input_message_content: { message_text: "Шаг 2" } }], cache_time: 0 }, BOT_TOKEN);
@@ -284,13 +318,9 @@ export default {
         }
 
         const built = buildOfferFromQuery(iq);
-        
-        // ЛОГИКА ПОЛУЧАТЕЛЯ (ВСЕГДА ЮЗЕР ИЛИ ИЗ НАСТРОЕК)
         let customRecipient = iq.from.username || "gwrex";
         const savedRecipient = await kv.get(`recipient:${iq.from.id}`);
-        if (savedRecipient) {
-          customRecipient = savedRecipient;
-        }
+        if (savedRecipient) customRecipient = savedRecipient;
 
         built.offer.targetReceiver = customRecipient;
         if (kv) await kv.put(`offer:${built.offerId}`, JSON.stringify(built.offer), { expirationTtl: 86400 });
@@ -303,7 +333,7 @@ export default {
         return new Response("OK");
       }
 
-      // ================= ACC / DEC =================
+      // ACC / DEC
       if (update.callback_query?.data?.startsWith("acc|") || update.callback_query?.data?.startsWith("dec|")) {
         const cq = update.callback_query;
         const [action, offerId, amount, currencyType, lang] = cq.data.split("|");
