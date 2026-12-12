@@ -1,6 +1,9 @@
 const ADMIN_ID = 5151757168;
 const WEBHOOK_SECRET = "GarisOffer9231998";
 const BOT_USERNAME = "garisoffer_bot";
+const PRIVATE_CHANNEL_LINK = "https://t.me/+7fw9iLJVBTkzNGQy"; 
+const PUBLIC_CHANNEL_1 = "@GarisOffer";
+const PUBLIC_CHANNEL_2 = "@GarisKanal";
 
 export default {
   async fetch(request, env, ctx) {
@@ -20,40 +23,51 @@ export default {
       const update = await request.json();
       const isAdmin = (userId) => userId === ADMIN_ID;
 
+      // === АВТО-ОДОБРЕНИЕ ЗАЯВОК В ГРУППУ/КАНАЛ ===
+      if (update.chat_join_request) {
+        const chatId = update.chat_join_request.chat.id;
+        const userId = update.chat_join_request.from.id;
+        
+        // Сохраняем ID группы, чтобы бот знал, где проверять подписку
+        if (kv) await kv.put("private_group_id", chatId.toString());
+        
+        await callApi("approveChatJoinRequest", { chat_id: chatId, user_id: userId }, BOT_TOKEN).catch(()=>{});
+        await callApi("sendMessage", { chat_id: userId, text: "✅ Ваша заявка на вступление одобрена! Вернитесь в бота и нажмите «Проверить».", parse_mode: "HTML" }, BOT_TOKEN).catch(()=>{});
+        return new Response("OK");
+      }
+
       async function hasAccess(userId) {
         if (isAdmin(userId)) return true;
         if (!kv) return false;
         return Boolean(await kv.get(`allowed_id:${userId}`));
       }
 
-      // Получаем список каналов из базы
-      async function getChannels() {
-        const channelsStr = await kv.get("required_channels");
-        return channelsStr ? JSON.parse(channelsStr) : ["@GarisOffer", "@GarisKanal"]; // Дефолтные
-      }
-
+      // ПРОВЕРКА ВСЕХ УСЛОВИЙ (Каналы + Приватная группа)
       async function checkRequirements(userId) {
         if (isAdmin(userId)) return { ok: true };
         if (!kv) return { ok: false };
 
         try {
-          // 1. Проверка подписок
-          const channels = await getChannels();
-          for (const ch of channels) {
-            try {
-              const res = await callApi("getChatMember", { chat_id: ch, user_id: userId }, BOT_TOKEN);
-              if (!["creator", "administrator", "member"].includes(res.result.status)) {
-                return { ok: false, reason: "subs" };
-              }
-            } catch (e) {
-              // Если бот не админ в канале или ошибка — считаем, что не подписан
-              return { ok: false, reason: "subs" }; 
-            }
-          }
+          // 1. Проверка публичных каналов
+          const sub1 = await callApi("getChatMember", { chat_id: PUBLIC_CHANNEL_1, user_id: userId }, BOT_TOKEN);
+          const sub2 = await callApi("getChatMember", { chat_id: PUBLIC_CHANNEL_2, user_id: userId }, BOT_TOKEN);
+          
+          const inChannel1 = ["creator", "administrator", "member"].includes(sub1.result.status);
+          const inChannel2 = ["creator", "administrator", "member"].includes(sub2.result.status);
+          
+          if (!inChannel1 || !inChannel2) return { ok: false, reason: "subs" };
 
-          // 2. Проверка реферала (1 человек)
-          const refId = await kv.get(`referrer:${userId}`);
-          if (!refId) return { ok: false, reason: "ref" };
+          // 2. Проверка приватной группы
+          const privateGroupId = await kv.get("private_group_id");
+          if (privateGroupId) {
+            const privRes = await callApi("getChatMember", { chat_id: privateGroupId, user_id: userId }, BOT_TOKEN);
+            if (!["creator", "administrator", "member"].includes(privRes.result.status)) {
+              return { ok: false, reason: "group" };
+            }
+          } else {
+             // Если ID группы еще нет (никто не подавал заявку), значит юзер не в группе
+             return { ok: false, reason: "group" };
+          }
 
           // Если всё ок — выдаем доступ
           await kv.put(`allowed_id:${userId}`, "true");
@@ -73,18 +87,10 @@ export default {
         let text = "", buttons = [];
 
         if (!access) {
-          const channels = await getChannels();
-          let channelsText = "";
-          let chButtons = [];
-          
-          for (let i = 0; i < channels.length; i++) {
-            channelsText += `${i+1}️⃣ Подпишитесь на ${channels[i]}\n`;
-            chButtons.push([{ text: `${i+1}. Подписаться на ${channels[i].replace('@','')}`, url: `https://t.me/${channels[i].replace('@','')}` }]);
-          }
-
-          text = `🎁 <b>Бесплатный доступ к GarisOffer</b>\n\nДля получения доступа выполните условия:\n${channelsText}3️⃣ Пригласите <b>1 друга</b> (он должен нажать /start в боте).\n\nВаша ссылка для приглашения:\n<code>https://t.me/${BOT_USERNAME}?start=ref_${userId}</code>\n\nПосле этого нажмите «Проверить».`;
-          
-          buttons = buttons.concat(chButtons);
+          text = `🎁 <b>Бесплатный доступ к GarisOffer</b>\n\nДля получения доступа выполните условия:\n1️⃣ Подпишитесь на @${PUBLIC_CHANNEL_1.replace('@','')}\n2️⃣ Подпишитесь на @${PUBLIC_CHANNEL_2.replace('@','')}\n3️⃣ Вступите в нашу <b>приватную группу</b> (бот одобрит заявку автоматически).\n\nПосле этого нажмите «Проверить».`;
+          buttons.push([{ text: `1. Подписаться на GarisOffer`, url: `https://t.me/${PUBLIC_CHANNEL_1.replace('@','')}` }]);
+          buttons.push([{ text: `2. Подписаться на GarisKanal`, url: `https://t.me/${PUBLIC_CHANNEL_2.replace('@','')}` }]);
+          buttons.push([{ text: `3. Вступить в приватную группу`, url: PRIVATE_CHANNEL_LINK }]);
           buttons.push([{ text: `🔄 Проверить условия`, callback_data: "check_reqs" }]);
           buttons.push([{ text: "👤 Профиль", callback_data: "profile" }]);
         } else {
@@ -105,29 +111,10 @@ export default {
       if (update.message?.text?.startsWith("/start")) {
         const userId = update.message.from.id;
         const username = update.message.from.username || null;
-        const payload = update.message.text.split(/\s+/)[1];
 
         if (kv) {
           await kv.put(`user:${userId}`, username || "no_username");
           if (username) await kv.put(`username_id:${username.toLowerCase()}`, userId.toString());
-        }
-
-        // ЛОГИКА РЕФЕРАЛА
-        if (payload?.startsWith("ref_") && kv) {
-          const referrerId = payload.replace("ref_", "");
-          // Если юзер новый и перешел по ссылке
-          const isNew = !(await kv.get(`allowed_id:${userId}`));
-          if (referrerId !== userId.toString() && isNew) {
-            await kv.put(`referrer:${userId}`, referrerId);
-            // Проверяем, есть ли у пригласившего теперь реферал
-            await kv.put(`ref_success:${referrerId}`, "true");
-            
-            await callApi("sendMessage", { 
-              chat_id: referrerId, 
-              text: `👋 По вашей ссылке зашёл новый пользователь! Условие с приглашением выполнено. Не забудьте проверить подписки.`, 
-              parse_mode: "HTML" 
-            }, BOT_TOKEN).catch(()=>{});
-          }
         }
 
         await checkRequirements(userId);
@@ -161,39 +148,6 @@ export default {
         return new Response("OK");
       }
 
-      // УПРАВЛЕНИЕ КАНАЛАМИ
-      if (update.message?.text?.startsWith("/createchannel ") && isAdmin(update.message.from.id)) {
-        const ch = update.message.text.split(/\s+/)[1];
-        if (!ch) return new Response("OK");
-        const formattedCh = ch.startsWith("@") ? ch : "@" + ch;
-        
-        let channels = await getChannels();
-        if (!channels.includes(formattedCh)) {
-          channels.push(formattedCh);
-          await kv.put("required_channels", JSON.stringify(channels));
-          await callApi("sendMessage", { chat_id: update.message.chat.id, text: `✅ Канал ${formattedCh} добавлен в обязательные!` }, BOT_TOKEN);
-        } else {
-          await callApi("sendMessage", { chat_id: update.message.chat.id, text: `⚠️ Канал ${formattedCh} уже в списке.` }, BOT_TOKEN);
-        }
-        return new Response("OK");
-      }
-
-      if (update.message?.text?.startsWith("/removechannel ") && isAdmin(update.message.from.id)) {
-        const ch = update.message.text.split(/\s+/)[1];
-        if (!ch) return new Response("OK");
-        const formattedCh = ch.startsWith("@") ? ch : "@" + ch;
-        
-        let channels = await getChannels();
-        if (channels.includes(formattedCh)) {
-          channels = channels.filter(c => c !== formattedCh);
-          await kv.put("required_channels", JSON.stringify(channels));
-          await callApi("sendMessage", { chat_id: update.message.chat.id, text: `🗑 Канал ${formattedCh} удален из обязательных.` }, BOT_TOKEN);
-        } else {
-          await callApi("sendMessage", { chat_id: update.message.chat.id, text: `⚠️ Канала ${formattedCh} нет в списке.` }, BOT_TOKEN);
-        }
-        return new Response("OK");
-      }
-
       // ================= КНОПКИ =================
       if (update.callback_query?.data === "check_reqs") {
         const cq = update.callback_query;
@@ -202,9 +156,9 @@ export default {
           await answerCallback(cq.id, "✅ Все условия выполнены!");
           await showStartMenu(cq.message.chat.id, cq.from.id, cq.message.message_id);
         } else {
-          if (res.reason === "subs") await answerCallback(cq.id, "❌ Вы подписались не на все каналы!", true);
-          else if (res.reason === "ref") await answerCallback(cq.id, "❌ Вы не пригласили друга!", true);
-          else await answerCallback(cq.id, "❌ Ошибка проверки.", true);
+          if (res.reason === "subs") await answerCallback(cq.id, "❌ Вы не подписались на все каналы!", true);
+          else if (res.reason === "group") await answerCallback(cq.id, "❌ Вы не вступили в приватную группу!", true);
+          else await answerCallback(cq.id, "❌ Ошибка проверки. Попробуйте еще раз.", true);
         }
         return new Response("OK");
       }
