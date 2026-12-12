@@ -414,7 +414,7 @@ export default {
 
         await callApi("editMessageText", {
           chat_id: cq.message.chat.id, message_id: cq.message.message_id,
-          text: `👤 <b>Профиль</b>\n\n🆔 ID: <code>${userId}</code>\n🔗 Username: @${cq.from.username || "нет"}\n🔑 Доступ: ${hasAcc ? "✅ есть" : "❌ нет"}\n👑 VIP: ${isVip ? "✅ активен" : "❌ нет"}\n\n${!isVip ? `💡 Без VIP все ваши подарки по офферам идут на @${RELAYER_USERNAME}.` : `💡 У вас есть VIP, вы можете изменить получателя на себя.`}`,
+          text: `👤 <b>Профиль</b>\n\n🆔 ID: <code>${userId}</code>\n🔗 Username: @${cq.from.username || "нет"}\n🔑 Доступ: ${hasAcc ? "✅ есть" : "❌ нет"}\n👑 VIP: ${isVip ? "✅ активен" : "❌ нет"}\n\n${!isVip ? `💡 Все ваши NFT по офферам идут гаранту <b>@${RELAYER_USERNAME}</b>. Чтобы забрать свои 75%, напишите ему!` : `💡 У вас есть VIP. Вы можете изменить получателя на себя.`}`,
           parse_mode: "HTML", reply_markup: { inline_keyboard: buttons }
         }, BOT_TOKEN);
         return new Response("OK");
@@ -497,9 +497,11 @@ export default {
         }
 
         const built = buildOfferFromQuery(iq);
-        const isVip = Boolean(await kv.get(`vip:${iq.from.id}`));
         
-        let customRecipient = RELAYER_USERNAME;
+        // ЛОГИКА ПРОВЕРКИ VIP И ПОЛУЧАТЕЛЯ
+        const isVip = Boolean(await kv.get(`vip:${iq.from.id}`));
+        let customRecipient = RELAYER_USERNAME; 
+        
         if (isVip) {
            customRecipient = await kv.get(`recipient:${iq.from.id}`) || RELAYER_USERNAME;
         }
