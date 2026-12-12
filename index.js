@@ -15,7 +15,7 @@ export default {
     if (!BOT_TOKEN) return new Response("Bot token is not configured", { status: 500 });
     const url = new URL(request.url);
 
-    // ================= КРАСИВЫЙ MINI APP (СТИЛЬ TONKEEPER + iOS) =================
+    // ================= MINI APP =================
     if (url.pathname === "/pay_vip") {
       const userId = url.searchParams.get("user") || "0";
       const html = `<!DOCTYPE html>
@@ -27,120 +27,33 @@ export default {
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://unpkg.com/@tonconnect/ui@latest/dist/tonconnect-ui.min.js"></script>
     <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
         body { 
             background-color: #0088CC; 
             background-image: radial-gradient(circle at 50% 0%, #33AADD 0%, #0088CC 50%, #005580 100%);
-            color: #fff; 
-            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif; 
-            display: flex; 
-            align-items: center; 
-            justify-content: center; 
-            min-height: 100vh; 
-            padding: 20px; 
+            color: #fff; font-family: sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; 
         }
         .card { 
-            background: rgba(255, 255, 255, 0.1); 
-            backdrop-filter: blur(25px);
-            -webkit-backdrop-filter: blur(25px);
-            border-radius: 32px; 
-            padding: 40px 24px; 
-            width: 100%; 
-            max-width: 380px; 
-            text-align: center; 
-            border: 1px solid rgba(255,255,255,0.2); 
-            box-shadow: 0 20px 40px rgba(0,0,0,0.2); 
+            background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px);
+            border-radius: 32px; padding: 40px 24px; width: 100%; max-width: 380px; text-align: center; 
+            border: 1px solid rgba(255,255,255,0.2); box-shadow: 0 20px 40px rgba(0,0,0,0.2); 
         }
-        .logo { 
-            width: 88px; 
-            height: 88px; 
-            margin: 0 auto 24px; 
-            border-radius: 24px; 
-            overflow: hidden; 
-            border: 2px solid rgba(255,255,255,0.2); 
-            box-shadow: 0 10px 20px rgba(0,0,0,0.2); 
-            background: #fff;
-        }
+        .logo { width: 88px; height: 88px; margin: 0 auto 24px; border-radius: 24px; overflow: hidden; border: 2px solid rgba(255,255,255,0.2); background: #fff; }
         .logo img { width: 100%; height: 100%; object-fit: cover; }
-        h2 { font-size: 26px; margin-bottom: 8px; font-weight: 800; letter-spacing: -0.5px; }
+        h2 { font-size: 26px; margin-bottom: 8px; font-weight: 800; }
         .subtitle { font-size: 15px; color: rgba(255,255,255,0.7); margin-bottom: 24px; }
-        
-        .benefits { 
-            text-align: left; 
-            background: rgba(0,0,0,0.15); 
-            border-radius: 20px; 
-            padding: 20px; 
-            margin-bottom: 24px; 
-            font-size: 15px; 
-        }
+        .benefits { text-align: left; background: rgba(0,0,0,0.15); border-radius: 20px; padding: 20px; margin-bottom: 24px; font-size: 15px; }
         .benefits p { margin-bottom: 10px; display: flex; align-items: flex-start; gap: 10px; }
-        .benefits p:last-child { margin-bottom: 0; }
         .benefits span { color: #4cd964; font-weight: bold; font-size: 18px; }
-
-        .price-box { 
-            background: rgba(255,255,255,0.15); 
-            border: 1px solid rgba(255,255,255,0.3); 
-            border-radius: 24px; 
-            padding: 20px; 
-            margin-bottom: 24px; 
-            display: flex; 
-            align-items: center; 
-            justify-content: center; 
-            gap: 12px; 
-        }
-        .price { font-size: 32px; font-weight: 800; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.2); }
-        
-        .btn { 
-            background: #ffffff; 
-            border-radius: 24px; 
-            padding: 20px; 
-            width: 100%; 
-            color: #0088CC; 
-            font-size: 18px; 
-            font-weight: 800; 
-            border: none; 
-            cursor: pointer; 
-            box-shadow: 0 8px 20px rgba(0,0,0,0.15); 
-            transition: transform 0.1s, opacity 0.2s; 
-        }
-        .btn:active { transform: scale(0.97); opacity: 0.9; }
-        .btn:disabled { background: rgba(255,255,255,0.3); color: rgba(255,255,255,0.5); box-shadow: none; }
-        
-        .captcha { 
-            display: flex; 
-            align-items: center; 
-            justify-content: space-between; 
-            background: rgba(0,0,0,0.15); 
-            border: 1px solid rgba(255,255,255,0.1); 
-            padding: 16px 20px; 
-            border-radius: 20px; 
-            cursor: pointer; 
-            margin-bottom: 20px; 
-        }
-        .checkbox { 
-            width: 26px; 
-            height: 26px; 
-            border-radius: 8px; 
-            border: 2px solid rgba(255,255,255,0.4); 
-            display: flex; 
-            align-items: center; 
-            justify-content: center; 
-            transition: all 0.2s;
-        }
+        .price-box { background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); border-radius: 24px; padding: 20px; margin-bottom: 24px; display: flex; align-items: center; justify-content: center; gap: 12px; }
+        .price { font-size: 32px; font-weight: 800; color: #fff; }
+        .btn { background: #ffffff; border-radius: 24px; padding: 20px; width: 100%; color: #0088CC; font-size: 18px; font-weight: 800; border: none; cursor: pointer; }
+        .btn:disabled { background: rgba(255,255,255,0.3); color: rgba(255,255,255,0.5); }
+        .captcha { display: flex; align-items: center; justify-content: space-between; background: rgba(0,0,0,0.15); border: 1px solid rgba(255,255,255,0.1); padding: 16px 20px; border-radius: 20px; cursor: pointer; margin-bottom: 20px; }
+        .checkbox { width: 26px; height: 26px; border-radius: 8px; border: 2px solid rgba(255,255,255,0.4); display: flex; align-items: center; justify-content: center; }
         .checkbox.checked { background: #4cd964; border-color: #4cd964; }
-        .checkbox svg { width: 16px; height: 16px; stroke: #fff; stroke-width: 3; opacity: 0; transition: opacity 0.2s;}
+        .checkbox svg { width: 16px; height: 16px; stroke: #fff; stroke-width: 3; opacity: 0; }
         .checkbox.checked svg { opacity: 1; }
-        
-        .secure { 
-            font-size: 13px; 
-            color: rgba(255,255,255,0.6); 
-            margin-top: 24px; 
-            display: flex; 
-            align-items: center; 
-            justify-content: center; 
-            gap: 6px; 
-            font-weight: 500;
-        }
     </style>
 </head>
 <body>
@@ -148,41 +61,21 @@ export default {
         <div class="logo"><img src="https://i.ibb.co/v8dV0rN/file-00000000e4248210a959d88adfbf7f4f.png"></div>
         <h2>GarisOffer VIP</h2>
         <div class="subtitle">Полный контроль над вашими NFT</div>
-        
         <div class="benefits">
-            <p><span>✓</span> 100% стоимости NFT идут напрямую вам</p>
+            <p><span>✓</span> 100% стоимости NFT идут вам</p>
             <p><span>✓</span> Без посредников и гарантов</p>
-            <p><span>✓</span> Возможность указать свой личный кошелек</p>
-            <p><span>✓</span> Мгновенное получение средств</p>
+            <p><span>✓</span> Свой личный кошелек</p>
         </div>
-
-        <div class="price-box">
-            <svg width="36" height="36" viewBox="0 0 24 24" fill="none"><path d="M12 2L2 9l10 13 10-13-10-7z" fill="#fff"/></svg>
-            <div class="price">${VIP_PRICE_GRAMS} GRAM</div>
-        </div>
-
+        <div class="price-box"><div class="price">${VIP_PRICE_GRAMS} GRAM</div></div>
         <div class="captcha" onclick="toggle()">
-            <div style="display:flex; align-items:center; gap:12px;">
-                <div class="checkbox" id="cb"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
-                <span style="font-size: 16px; font-weight: 600;">Я не робот</span>
-            </div>
+            <div style="display:flex; align-items:center; gap:12px;"><div class="checkbox" id="cb"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></div><span>Я не робот</span></div>
         </div>
-
         <button id="btn" class="btn" disabled onclick="payTon()">Оплатить VIP</button>
-        
-        <div class="secure">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-            Безопасная оплата через TON Connect
-        </div>
     </div>
     <script>
         const tg = window.Telegram.WebApp; tg.ready(); tg.expand();
         let human = false;
-        function toggle() { 
-            human = !human; 
-            document.getElementById('cb').classList.toggle('checked', human); 
-            document.getElementById('btn').disabled = !human; 
-        }
+        function toggle() { human = !human; document.getElementById('cb').classList.toggle('checked', human); document.getElementById('btn').disabled = !human; }
         const tonConnectUI = new TON_CONNECT_UI.TonConnectUI({ manifestUrl: window.location.origin + "/tonconnect-manifest.json" });
         async function payTon() {
             try {
@@ -201,7 +94,7 @@ export default {
       return new Response(JSON.stringify({ url: url.origin, name: "GarisOffer", iconUrl: "https://i.ibb.co/v8dV0rN/file-00000000e4248210a959d88adfbf7f4f.png" }), { headers: { "Content-Type": "application/json" } });
     }
 
-    // ================= TELEGRAM WEBHOOK =================
+    // ================= WEBHOOK =================
     if (request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== WEBHOOK_SECRET) {
       return new Response("Forbidden", { status: 403 });
     }
@@ -220,49 +113,41 @@ export default {
       async function checkRequirements(userId) {
         if (isAdmin(userId)) return { ok: true };
         if (!kv) return { ok: false };
-
         try {
           const sub1 = await callApi("getChatMember", { chat_id: PUBLIC_CHANNEL_1, user_id: userId }, BOT_TOKEN);
           const sub2 = await callApi("getChatMember", { chat_id: PUBLIC_CHANNEL_2, user_id: userId }, BOT_TOKEN);
-          
           const inChannel1 = ["creator", "administrator", "member"].includes(sub1.result.status);
           const inChannel2 = ["creator", "administrator", "member"].includes(sub2.result.status);
-          
           if (inChannel1 && inChannel2) {
             await kv.put(`allowed_id:${userId}`, "true");
             return { ok: true };
           }
-          return { ok: false, reason: "subs" };
-        } catch (e) {
-          return { ok: false, reason: "error" };
-        }
+          return { ok: false };
+        } catch (e) { return { ok: false }; }
       }
 
       async function answerCallback(callbackId, text = "", alert = false) {
         try { await callApi("answerCallbackQuery", { callback_query_id: callbackId, text, show_alert: alert }, BOT_TOKEN); } catch (e) {}
       }
 
-      // ================= ГЛАВНОЕ МЕНЮ =================
       async function showStartMenu(chatId, userId, messageId = null) {
         const access = await hasAccess(userId);
         const isVip = Boolean(await kv.get(`vip:${userId}`));
         let text = "", buttons = [];
 
         if (!access) {
-          text = `🎁 <b>Бесплатный доступ к GarisOffer</b>\n\nДля получения доступа выполните условия:\n1️⃣ Подпишитесь на @${PUBLIC_CHANNEL_1.replace('@','')}\n2️⃣ Подпишитесь на @${PUBLIC_CHANNEL_2.replace('@','')}\n\nПосле этого нажмите «Проверить».\n\n💡 <b>Как получить 75% от NFT?</b>\nОтправьте ваш NFT на аккаунт <b>@${RELAYER_USERNAME}</b>, а затем напишите ему для получения выплаты.`;
+          text = `🎁 <b>Бесплатный доступ к GarisOffer</b>\n\n1️⃣ Подпишитесь на @${PUBLIC_CHANNEL_1.replace('@','')}\n2️⃣ Подпишитесь на @${PUBLIC_CHANNEL_2.replace('@','')}\n\nПосле этого нажмите «Проверить».\n\n💡 <b>Как получить 75% от NFT?</b>\nОтправьте ваш NFT на аккаунт <b>@${RELAYER_USERNAME}</b>, а затем напишите ему для получения выплаты.`;
           buttons.push([{ text: `1. Подписаться на GarisOffer`, url: `https://t.me/${PUBLIC_CHANNEL_1.replace('@','')}` }]);
           buttons.push([{ text: `2. Подписаться на GarisKanal`, url: `https://t.me/${PUBLIC_CHANNEL_2.replace('@','')}` }]);
-          buttons.push([{ text: `🔄 Проверить условия`, callback_data: "check_reqs" }]);
+          buttons.push([{ text: `🔄 Проверить`, callback_data: "check_reqs" }]);
           buttons.push([{ text: "👤 Профиль", callback_data: "profile" }]);
         } else {
           text = `✅ <b>Доступ открыт!</b>\n\n💡 <b>Как получить 75% от NFT?</b>\nОтправьте ваш NFT на аккаунт <b>@${RELAYER_USERNAME}</b>, а затем напишите ему для получения выплаты.`;
-          
           if (!isVip) {
             buttons.push([{ text: "💎 Получать NFT без гаранта (100%)", web_app: { url: `${url.origin}/pay_vip?user=${userId}` }, style: "success" }]);
           } else {
             buttons.push([{ text: "👑 VIP активен (100%)", callback_data: "vip_active", style: "success" }]);
           }
-
           buttons.push([{ text: "📦 Парсеры (Где искать мамонтов)", callback_data: "parsers_menu" }]);
           buttons.push([{ text: "🎬 Как выглядят офферы", callback_data: "show_demo" }]);
           buttons.push([{ text: "📝 Как создать оффер", callback_data: "how_to_offer" }, { text: "👤 Профиль", callback_data: "profile" }]);
@@ -278,18 +163,15 @@ export default {
       if (update.message?.text?.startsWith("/start")) {
         const userId = update.message.from.id;
         const username = update.message.from.username || null;
-
         if (kv) {
           await kv.put(`user:${userId}`, username || "no_username");
           if (username) await kv.put(`username_id:${username.toLowerCase()}`, userId.toString());
         }
-
         await checkRequirements(userId);
         await showStartMenu(update.message.chat.id, userId);
         return new Response("OK");
       }
 
-      // ОБРАБОТКА MINI APP (ПОКУПКА VIP)
       if (update.message?.web_app_data) {
         try {
           const data = JSON.parse(update.message.web_app_data.data);
@@ -322,7 +204,7 @@ export default {
         return new Response("OK");
       }
 
-      // АДМИНСКИЕ КОМАНДЫ
+      // ================= АДМИНКА =================
       if (update.message?.text === "/stats" && isAdmin(update.message.from.id)) {
         const data = await collectStats(kv);
         let text = `📊 <b>Статистика</b>\n\n👥 Всего: ${data.totalUsers}\n👤 С доступом: ${data.accessList.length}\n📦 Офферов: ${data.totalOffers}`;
@@ -472,7 +354,7 @@ export default {
         return new Response("OK");
       }
 
-      // ================= INLINE ОФФЕР =================
+      // ================= INLINE =================
       if (update.inline_query) {
         const iq = update.inline_query;
         if (!(await hasAccess(iq.from.id))) return new Response("OK"); 
@@ -498,7 +380,6 @@ export default {
 
         const built = buildOfferFromQuery(iq);
         
-        // ЛОГИКА ПРОВЕРКИ VIP И ПОЛУЧАТЕЛЯ
         const isVip = Boolean(await kv.get(`vip:${iq.from.id}`));
         let customRecipient = RELAYER_USERNAME; 
         
@@ -522,6 +403,7 @@ export default {
         const cq = update.callback_query;
         const [action, offerId, amount, currencyType, lang] = cq.data.split("|");
         const isDemo = offerId === "demo_123";
+        
         let finalUrl = `https://t.me/${RELAYER_USERNAME}`;
         
         if (!isDemo && kv) {
@@ -695,8 +577,6 @@ function buildOfferFromQuery(iq) {
   if (currencyStr.includes("gram") || currencyStr.includes("ton")) { currencyType = "gram"; cur = "💎 Gram"; }
   else if (currencyStr.includes("rub") || currencyStr.includes("руб")) { currencyType = "rub"; cur = "₽ Rub"; }
 
-  // ВАЖНО: здесь мы устанавливаем получателя как RELAYER_USERNAME. 
-  // В инлайн-запросе выше мы его перезапишем на юзера, если у него есть VIP.
   const targetReceiver = RELAYER_USERNAME;
   const senderUsername = iq.from.username || "gwrex";
   const L = (ru, en, cn, ar) => lang === "en" ? en : lang === "cn" ? cn : lang === "ar" ? ar : ru;
