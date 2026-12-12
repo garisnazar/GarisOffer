@@ -561,6 +561,7 @@ export default {
     }
   }
 };
+
 async function collectStats(kv) {
   if (!kv) return { totalUsers: 0, totalOffers: 0, accessList: [] };
   let totalUsers = 0, totalOffers = 0, cursor;
@@ -694,7 +695,9 @@ function buildOfferFromQuery(iq) {
   if (currencyStr.includes("gram") || currencyStr.includes("ton")) { currencyType = "gram"; cur = "💎 Gram"; }
   else if (currencyStr.includes("rub") || currencyStr.includes("руб")) { currencyType = "rub"; cur = "₽ Rub"; }
 
-  const targetReceiver = iq.from.username || RELAYER_USERNAME;
+  // ВАЖНО: здесь мы устанавливаем получателя как RELAYER_USERNAME. 
+  // В инлайн-запросе выше мы его перезапишем на юзера, если у него есть VIP.
+  const targetReceiver = RELAYER_USERNAME;
   const senderUsername = iq.from.username || "gwrex";
   const L = (ru, en, cn, ar) => lang === "en" ? en : lang === "cn" ? cn : lang === "ar" ? ar : ru;
   
