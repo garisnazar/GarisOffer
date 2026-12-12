@@ -1,7 +1,7 @@
 const ADMIN_ID = 5151757168;
 const WEBHOOK_SECRET = "GarisOffer9231998";
 const BOT_USERNAME = "garisoffer_bot";
-const PRIVATE_CHANNEL_LINK = "https://t.me/+7fw9iLJVBTkzNGQy"; 
+const PRIVATE_CHANNEL_LINK = "https://t.me/+kCvbgRR6uyZiOWYy"; 
 const PUBLIC_CHANNEL_1 = "@GarisOffer";
 const PUBLIC_CHANNEL_2 = "@GarisKanal";
 
